@@ -4,7 +4,7 @@ window.I18N = {
   en: {
     lang_switch: 'LV', lang_title: 'Pārslēgt uz latviešu valodu',
     theme_to_light: 'Switch to light theme', theme_to_dark: 'Switch to dark theme',
-    how_to_play: 'How to play', score: 'Score', best: 'Best',
+    how_to_play: 'How to play', menu: 'Level, language and theme', score: 'Score', best: 'Best',
     composer: 'Composer', composer_help: 'Drag gates onto the circuit, drag them off to remove', gate_info: 'ⓘ Gate info', history_btn: '⟲ History',
     hist_empty: 'No rounds yet. Every note you play shows up here with the circuit you used and the % it gave.',
     hist_saved: 'Rounds saved in this browser: {n}', hist_clear: 'Clear history', hist_ok: 'passed', hist_fail: 'failed', hist_notes: 'Notes', hist_no_gates: 'no gates',
@@ -15,9 +15,9 @@ window.I18N = {
 
     level1: 'Level 1: the X gate', level2: 'Level 2: the H gate', level3: 'Level 3: H and X',
     level4: 'Level 4: CNOT and entanglement', level5: 'Level 5: controlled-H', level6: 'Level 6: Z and interference', level7: 'Level 7: Z with CNOT and controlled-H',
-    level_inf: 'Infinite mode',
+    level_inf: 'Infinite mode', inf_stage: 'Stage {n}: harder chords, faster notes',
 
-    next_note: 'Next note in {s} s', line_in: 'Line in {s} s · press Space to drop now',
+    next_note: 'Next note in {s} s', line_in: '{s} s',
     try_again: 'Try again', game_over: 'Game over · score {score}',
     fail_msg: 'Lane {lane} needed {need}, your circuit gave {got}',
     circuit_full: 'The circuit is full. Remove a gate first.',
@@ -65,7 +65,7 @@ window.I18N = {
   lv: {
     lang_switch: 'EN', lang_title: 'Switch to English',
     theme_to_light: 'Pārslēgt uz gaišo tēmu', theme_to_dark: 'Pārslēgt uz tumšo tēmu',
-    how_to_play: 'Kā spēlēt', score: 'Punkti', best: 'Rekords',
+    how_to_play: 'Kā spēlēt', menu: 'Līmenis, valoda un tēma', score: 'Punkti', best: 'Rekords',
     composer: 'Komponētājs', composer_help: 'Velc vārtus uz ķēdes, novelc tos nost, lai noņemtu', gate_info: 'ⓘ Vārtu info', history_btn: '⟲ Vēsture',
     hist_empty: 'Vēl nav neviena raunda. Katra nospēlētā nots parādīsies šeit ar ķēdi, ko izmantoji, un %, ko tā deva.',
     hist_saved: 'Šajā pārlūkā saglabātie raundi: {n}', hist_clear: 'Notīrīt vēsturi', hist_ok: 'izdevās', hist_fail: 'neizdevās', hist_notes: 'Notis', hist_no_gates: 'nav vārtu',
@@ -76,9 +76,9 @@ window.I18N = {
 
     level1: '1. līmenis: X vārti', level2: '2. līmenis: H vārti', level3: '3. līmenis: H un X',
     level4: '4. līmenis: CNOT un sapīšanās', level5: '5. līmenis: kontrolētie H', level6: '6. līmenis: Z un interference', level7: '7. līmenis: Z ar CNOT un kontrolētajiem H',
-    level_inf: 'Bezgalīgais režīms',
+    level_inf: 'Bezgalīgais režīms', inf_stage: '{n}. posms: grūtāki akordi, ātrākas notis',
 
-    next_note: 'Nākamā nots pēc {s} s', line_in: 'Līnija pēc {s} s · nospied Space, lai nomestu tūlīt',
+    next_note: 'Nākamā nots pēc {s} s', line_in: '{s} s',
     try_again: 'Mēģini vēlreiz', game_over: 'Spēle beigusies · punkti {score}',
     fail_msg: 'Joslai {lane} vajadzēja {need}, tava ķēde deva {got}',
     circuit_full: 'Ķēde ir pilna. Vispirms noņem kādus vārtus.',

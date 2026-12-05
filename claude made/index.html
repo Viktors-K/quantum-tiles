@@ -9,23 +9,26 @@
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <!-- Bootstrap 6 (alpha.2), kept locally so the game works offline -->
   <link rel="stylesheet" href="vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 
   <nav class="navbar bg-body border-bottom px-3">
     <span class="navbar-brand mb-0 h1 d-flex align-items-center gap-2"><img src="logo-64.svg" class="brand-logo" alt="" width="30" height="30"><span class="brand-word">Quantum<span class="fg-info">Tiles</span></span></span>
-    <div id="navRight" class="d-flex align-items-center gap-3">
-      <button id="tourBtn" type="button" class="btn btn-outline theme-secondary btn-sm" data-i18n="how_to_play">How to play</button>
-      <span class="fg-3 small" data-i18n="score">Score</span>
+    <div id="navRight" class="d-flex flex-wrap align-items-center gap-3">
+      <span class="fg-3 small score-label" data-i18n="score">Score</span>
       <span id="score" class="badge theme-info fs-lg">0</span>
       <span class="fg-3 small" data-i18n="best">Best</span>
       <span id="best" class="badge theme-secondary fs-lg" title="Saved in this browser">0</span>
+      <button id="menuBtn" type="button" class="btn btn-outline theme-secondary btn-sm menu-btn" aria-expanded="false" aria-controls="navSettings" data-i18n-title="menu">☰</button>
+      <div id="navSettings" class="nav-settings">
+      <button id="tourBtn" type="button" class="btn btn-outline theme-secondary btn-sm" data-i18n="how_to_play">How to play</button>
       <select id="levelSelect" class="form-control form-control-sm w-auto"></select>
       <button id="themeBtn" type="button" class="btn btn-outline theme-secondary btn-sm theme-btn"></button>
       <div id="langToggle" class="btn-group btn-group-sm" role="group" aria-label="Language / Valoda">
         <button type="button" class="btn btn-outline theme-secondary" data-lang="en">EN</button>
         <button type="button" class="btn btn-outline theme-secondary" data-lang="lv">LV</button>
+      </div>
       </div>
     </div>
   </nav>
@@ -34,7 +37,7 @@
     <div class="row gx-4">
 
       <!-- Left: game area -->
-      <section class="col-auto py-3 ps-3 pe-0">
+      <section class="col-auto game-col py-3 ps-3 pe-0">
         <!-- Lanes with falling notes; the tall band near the bottom is the accept zone -->
         <div id="board" class="board position-relative overflow-hidden border rounded">
           <div class="lane"><div class="lane-fill"></div></div>
@@ -54,9 +57,11 @@
           <div class="card-header d-flex flex-row justify-content-between align-items-center">
             <span class="fw-semibold" data-i18n="composer">Composer</span>
             <div class="d-flex align-items-center gap-3">
-              <span class="small fg-3" data-i18n="composer_help">Drag gates onto the circuit, drag them off to remove</span>
+              <span class="small fg-3 composer-help" data-i18n="composer_help">Drag gates onto the circuit, drag them off to remove</span>
+              <span id="panelBtns" class="d-flex align-items-center gap-3">
               <button id="infoBtn" type="button" class="btn btn-outline theme-info btn-sm" aria-pressed="false" aria-controls="gateInfo" data-i18n="gate_info">ⓘ Gate info</button>
               <button id="histBtn" type="button" class="btn btn-outline theme-info btn-sm" aria-pressed="false" aria-controls="history" data-i18n="history_btn">⟲ History</button>
+              </span>
             </div>
           </div>
           <div class="card-body">
@@ -87,6 +92,8 @@
             </div>
           </div>
         </div>
+        <!-- phones: the Gate info / History buttons move here, under the composer -->
+        <div id="panelBtnsPhone" class="panel-btns-phone"></div>
         <p class="small fg-3 mt-2 mb-0" data-i18n="lanes_note">Lanes are basis states written q1 q0, like in IBM Quantum Composer.</p>
 
         <!-- Help: appears after failing the same level 3 times -->
@@ -146,7 +153,7 @@
     <div id="flashText" class="flash-text text-center fw-bold"></div>
   </div>
 
-  <script src="lang.js?v=23"></script>
-  <script src="game.js?v=23"></script>
+  <script src="lang.js?v=30"></script>
+  <script src="game.js?v=30"></script>
 </body>
 </html>

@@ -125,6 +125,7 @@ function applyLang() {
   document.documentElement.lang = LANG;
   showThemeBtn();
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); el.setAttribute('aria-label', el.title); });
   $('themeBtn').onclick = () => { toggleTheme(); $('themeBtn').blur(); };
 document.querySelectorAll('#langToggle [data-lang]').forEach(b => {
     const on = b.dataset.lang === LANG;
@@ -152,29 +153,72 @@ function startLevel(i) {
   if (lv.infinite) score = 0;
   showScore();
   // seconds a note takes to reach the line: slower from level 3 on, where the circuits get harder
-  fallTime = lv.infinite ? 12 : i < 2 ? 9 : 12; gap = 1.2; nextSpawnIn = 1.0; waveNum = 0; playedInLevel = 0;
+  infRounds = 0; infOverlap = false;
+  fallTime = lv.infinite ? infFallTime() : i < 2 ? 9 : 12; gap = 1.2; nextSpawnIn = 1.0; waveNum = 0; playedInLevel = 0;
   startRequested = false; clearTimeout(resetTimer);
   renderMeasure(null);
-  renderLevels(); renderPalette(); renderCircuit(); updateProbs(); renderHelp(); renderGateInfo();
+  renderLevels(); renderPalette(); renderCircuit(); updateProbs(); renderHelp(); renderGateInfo(); fitBoard();
   running = true; hideOverlay();
 }
 
-/* Infinite mode: build a random circuit, use its probabilities as the next chord */
+/* =====================  Infinite mode  =====================
+   Gets harder the longer you survive. Every passed round counts; the stage sets
+   - which chords can come: the hand-made waves of levels 1-7 (lanes shuffled) mixed with random circuits,
+     which get longer and bring in CNOT, Z and controlled-H,
+   - how often a second chord starts falling before the first one has reached the line,
+   and every round makes the notes fall a little faster. */
+let infRounds = 0, infOverlap = false;
+const infStage = (r = infRounds) => r < 4 ? 0 : r < 9 ? 1 : r < 15 ? 2 : Math.min(5, 3 + Math.floor((r - 15) / 8));
+const INF_STAGES = [
+  // levels: hand-made waves from levels 1..n; gates: what random circuits may use; ops: [min,max] gates;
+  // overlap: chance of two chords at once; ch: chance of forcing a controlled-H; minGates: fewest gates the chord may need
+  { levels: 3, gates: ['X', 'H'],                    ops: [1, 2], overlap: 0,  ch: 0,  minGates: 1 },
+  { levels: 5, gates: ['X', 'H', 'Z', 'CNOT', 'CH'], ops: [1, 3], overlap: 0,  ch: .3, minGates: 1 },
+  { levels: 7, gates: ['X', 'H', 'Z', 'CNOT', 'CH'], ops: [2, 4], overlap: .3, ch: .5, minGates: 2 },
+  { levels: 7, gates: ['X', 'H', 'Z', 'CNOT', 'CH'], ops: [2, 5], overlap: .5, ch: .6, minGates: 2 },
+  { levels: 7, gates: ['X', 'H', 'Z', 'CNOT', 'CH'], ops: [3, 5], overlap: .65, ch: .6, minGates: 3 },
+  { levels: 7, gates: ['X', 'H', 'Z', 'CNOT', 'CH'], ops: [3, 5], overlap: .8, ch: .7, minGates: 3 },
+];
+const infFallTime = () => Math.max(4.5, 12 * Math.pow(0.96, infRounds));   // 12 s at the start, ~8 s after 10 rounds, 4.5 s at the floor
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+function randomOp(gates) {
+  const gt = pick(gates);
+  if (gt === 'CNOT' || gt === 'CH') return { type: gt, target: Math.random() < .5 ? 0 : 1 };
+  return Math.random() < .5 ? { q0: gt, q1: null } : { q0: null, q1: gt };
+}
+
 function randomChord() {
-  const types = ['X','H','Z','CNOT','CH'];
-  const ops = 1 + Math.floor(Math.random() * Math.min(3, 1 + waveNum / 3));
-  const c = [];
-  for (let k = 0; k < ops; k++) {
-    const gt = types[Math.floor(Math.random() * types.length)];
-    if (gt === 'CNOT' || gt === 'CH') c.push({ type: gt, target: Math.random() < .5 ? 0 : 1 });
-    else c.push(Math.random() < .5 ? { q0: gt, q1: null } : { q0: null, q1: gt });
+  const st = INF_STAGES[infStage()];
+  for (let tries = 0; tries < 20; tries++) {
+    let chord;
+    if (Math.random() < (infStage() < 2 ? .5 : .35)) {
+      // a wave from one of the levels, with its lanes shuffled by flipping q0 and/or q1 (still solvable: X gates are unlimited here)
+      const lvWaves = LEVELS.slice(0, st.levels).flatMap(l => l.waves);
+      const mask = Math.floor(Math.random() * 4);
+      chord = pick(lvWaves).map(([lane, req]) => [lane ^ mask, req]);
+    } else {
+      // a random circuit; its probabilities become the chord, so it can always be built
+      const n = st.ops[0] + Math.floor(Math.random() * (st.ops[1] - st.ops[0] + 1));
+      const c = [];
+      for (let k = 0; k < n; k++) c.push(randomOp(st.gates));
+      if (Math.random() < st.ch && !c.some(o => o.type === 'CH')) {
+        // controlled-H only does something when its control is 1, so put an H or X on the control first
+        const target = Math.random() < .5 ? 0 : 1;
+        c.push(target === 0 ? { q0: null, q1: pick(['H', 'X']) } : { q0: pick(['H', 'X']), q1: null }, { type: 'CH', target });
+      }
+      const p = Sim.probs(Sim.run(c));
+      chord = [];
+      p.forEach((v, i) => { if (v > EPS) chord.push([i, Math.round(v * 1e6) / 1e6]); });
+      // sometimes leave a lane out, so not every lane is filled
+      if (chord.length > 1 && Math.random() < .3) chord.splice(Math.floor(Math.random() * chord.length), 1);
+    }
+    // later stages skip easy chords: the shortest circuit for it must have at least st.minGates gates
+    const best = solve(chord, LEVELS[LEVELS.length - 1].gates);
+    if (!best || best.length < st.minGates) continue;
+    return chord;
   }
-  const p = Sim.probs(Sim.run(c));
-  const chord = [];
-  p.forEach((v, i) => { if (v > EPS) chord.push([i, v]); });
-  // occasionally drop a note from the chord, so not every lane is filled
-  if (chord.length > 1 && Math.random() < .35) chord.splice(Math.floor(Math.random() * chord.length), 1);
-  return chord;
+  return [[L('11'), 1]];
 }
 
 function spawnChord(chord) {
@@ -213,16 +257,25 @@ function step(dt) {
       startRequested = false; nextSpawnIn = 0;
     }
     nextSpawnIn -= dt;
+    $('countdown').classList.remove('timer');
     if (autoStart) $('countdown').textContent = nextSpawnIn > 0 ? t('next_note', { s: nextSpawnIn.toFixed(1) }) : '';
     if (nextSpawnIn <= 0) {
       spawnChord(lv.infinite ? randomChord() : waveQueue.shift());
+      if (lv.infinite) infOverlap = Math.random() < INF_STAGES[infStage()].overlap;
       nextSpawnIn = gap;
       $('startBtn').disabled = true;
     }
   } else {
     const first = active[0];
+    // infinite mode, later stages: a second chord starts while the first one is halfway down
+    if (lv.infinite && infOverlap && new Set(active.map(n => n.wave)).size === 1 && first.y + first.h >= HIT_Y * .5) {
+      infOverlap = false;
+      spawnChord(randomChord());
+    }
     const secs = Math.max(0, (HIT_Y - (first.y + first.h)) / (HIT_Y / fallTime));
+    // just the seconds until the first note reaches the line, in blue
     $('countdown').textContent = fastDrop ? '' : t('line_in', { s: secs.toFixed(1) });
+    $('countdown').classList.add('timer');
   }
   const speed = (HIT_Y / fallTime) * (fastDrop ? 6 : 1);
   const p = currentProbs();
@@ -264,7 +317,12 @@ function judgeWave(w, p, HIT_Y) {
     showScore();
     chord.forEach((n, i) => setTimeout(() => playNote(n.lane), i * 90));
     logRound(chord, p, showMeasurement(p), true);
-    if (level().infinite) { fallTime = Math.max(6, fallTime - .15); gap = Math.max(.6, gap - .03); }
+    if (level().infinite) {
+      const before = infStage();
+      infRounds++;
+      fallTime = infFallTime(); gap = Math.max(.6, gap - .03);
+      if (infStage() > before) flashHint(t('inf_stage', { n: infStage() + 1 }));
+    }
   }
   setTimeout(() => { chord.forEach(n => n.el.remove()); notes = notes.filter(n => !chord.includes(n)); }, 700);
 }
@@ -468,6 +526,7 @@ function renderGateInfo() {
         </div>
     </div>`;
   }).join('') + measurementCard() + '</div>';
+  requestAnimationFrame(fitExamples);
 }
 
 function renderPalette() {
@@ -840,14 +899,40 @@ function togglePanel(btnId, panelId) {
     $(b).classList.toggle('btn-solid', on); $(b).classList.toggle('btn-outline', !on);
   }
 }
-$('infoBtn').onclick = () => togglePanel('infoBtn', 'gateInfo');
-$('histBtn').onclick = () => togglePanel('histBtn', 'history');
+$('infoBtn').onclick = () => { togglePanel('infoBtn', 'gateInfo'); fitExamples(); };
+
+// an example row (mini circuit + bars) wider than its card is scaled down just enough to fit,
+// so long examples like H Z H never spill out; rows that fit stay at full size
+function fitExamples() {
+  document.querySelectorAll('#gateInfo .info-ex, #history .info-ex').forEach(ex => {
+    ex.style.zoom = '';
+    const box = ex.parentElement.clientWidth;
+    if (box > 0 && ex.scrollWidth > box) ex.style.zoom = Math.max(.7, box / ex.scrollWidth).toFixed(3);
+  });
+}
+window.addEventListener('resize', fitExamples);
+$('histBtn').onclick = () => { togglePanel('histBtn', 'history'); fitExamples(); };
 $('helpBtn').onclick = () => showHelp(false);
 $('answerBtn').onclick = () => showHelp(true);
 $('dropBtn').onclick = () => { if (notes.some(n => !n.done)) fastDrop = true; };
 
 // let the game column fill exactly the window height below the navbar
-function fitBoard() { document.documentElement.style.setProperty('--nav-h', document.querySelector('nav').offsetHeight + 'px'); }
+function fitBoard() {
+  const root = document.documentElement;
+  root.style.setProperty('--nav-h', document.querySelector('nav').offsetHeight + 'px');
+  // phones: the note area takes whatever height is left once the navbar and the composer down to the Start round button are on screen
+  if (matchMedia('(max-width: 820px) and (orientation: portrait), (max-width: 576px)').matches) {
+    const nav = document.querySelector('nav').getBoundingClientRect().height;
+    const card = document.querySelector('.composer .card').getBoundingClientRect().top;
+    const start = $('controls').getBoundingClientRect().bottom;
+    const board = $('board').getBoundingClientRect();
+    const above = board.top + scrollY - nav;          // space between navbar and board
+    const between = card - board.bottom;              // space between board and composer
+    const composer = start - card + remPx() * .6;     // composer card down to the buttons, plus a little air
+    const h = innerHeight - nav - above - between - composer;
+    root.style.setProperty('--board-h', Math.max(15 * remPx(), Math.floor(h)) + 'px');
+  } else root.style.removeProperty('--board-h');
+}
 fitBoard(); window.addEventListener('resize', fitBoard);
 
 // as many square slots as fit on the composer's wire (never fewer than the gates already placed)
@@ -864,6 +949,18 @@ fitSlots();
 window.addEventListener('resize', () => { fitSlots(); renderCircuit(); notes.forEach(n => { n.h = n.el.offsetHeight; }); });
 
 $('themeBtn').onclick = () => { toggleTheme(); $('themeBtn').blur(); };
+// phones: the Gate info / History buttons sit under the composer instead of in its header
+const PHONE = matchMedia('(max-width: 820px) and (orientation: portrait), (max-width: 576px)');
+function placePanelBtns() {
+  const btns = $('panelBtns'), home = PHONE.matches ? $('panelBtnsPhone') : document.querySelector('.composer-help').parentElement;
+  if (btns.parentElement !== home) home.appendChild(btns);
+}
+placePanelBtns(); PHONE.addEventListener('change', placePanelBtns);
+// phones: level, language and theme live in a bar that the ☰ button opens and closes
+function setMenu(open) { document.querySelector('nav').classList.toggle('menu-open', open); $('menuBtn').setAttribute('aria-expanded', open); fitBoard(); }
+$('menuBtn').onclick = () => { setMenu(!document.querySelector('nav').classList.contains('menu-open')); $('menuBtn').blur(); };
+$('levelSelect').addEventListener('change', () => setMenu(false));
+$('tourBtn').addEventListener('click', () => setMenu(false));
 document.querySelectorAll('#langToggle [data-lang]').forEach(b => { b.onclick = () => { setLang(b.dataset.lang); b.blur(); }; });
 applyLang();
 renderHistory();
@@ -874,7 +971,7 @@ const TOUR = [null, '#board', '#zone', '#measure', '#palette', '#circuit', '#con
 let tourIdx = -1;
 
 function startTour() { tourIdx = 0; $('tour').classList.remove('d-none'); showTourStep(); }
-function endTour() { tourIdx = -1; $('tour').classList.add('d-none'); audio(); }
+function endTour() { if (tourIdx === TOUR.length - 1) setMenu(false); tourIdx = -1; $('tour').classList.add('d-none'); audio(); }
 function tourOpen() { return tourIdx >= 0; }
 
 function showTourStep() {
@@ -885,21 +982,31 @@ function showTourStep() {
   $('tourText').innerHTML = text;   // tour texts are ours (lang.js) and may contain <b>
   $('tourBack').disabled = tourIdx === 0;
   $('tourNext').textContent = t(tourIdx === TOUR.length - 1 ? 'tour_play' : 'tour_next');
-  positionTour();
+  positionTour(true);
 }
 
-function positionTour() {
+function positionTour(scroll) {
   if (!tourOpen()) return;
   const sel = TOUR[tourIdx], spot = $('tourSpot'), card = $('tourCard');
   const W = innerWidth, Hh = innerHeight, pad = 6, gap = 14;
   const cw = card.offsetWidth, ch = card.offsetHeight;
-  const el = sel && document.querySelector(sel);
+  let el = sel && document.querySelector(sel);
+  // phones: the navbar settings sit behind ☰, so the last step opens that bar and highlights the whole navbar
+  if (el && !el.getClientRects().length) { if (scroll) setMenu(true); el = document.querySelector('nav'); }
   if (!el) { // centred welcome card, no highlight
+    if (scroll) window.scrollTo({ top: 0, behavior: 'instant' });
     Object.assign(spot.style, { left: W / 2 + 'px', top: Hh / 2 + 'px', width: '0px', height: '0px' });
     Object.assign(card.style, { left: (W - cw) / 2 + 'px', top: (Hh - ch) / 2 + 'px' });
     return;
   }
-  const r = el.getBoundingClientRect();
+  let r = el.getBoundingClientRect();
+  // phones: the page scrolls, and the card can't sit beside the highlight; scroll so the highlight and the card below it are both in view
+  if (scroll && W - r.width < cw + gap) {
+    const need = Math.min(r.height + ch + gap + pad * 2, Hh);
+    const want = Math.max(pad + 8, (Hh - need) / 2);
+    window.scrollBy({ top: r.top - want, behavior: 'instant' });
+    r = el.getBoundingClientRect();
+  }
   const box = { left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 };
   Object.assign(spot.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' });
   // put the card on the side with the most room: right, left, below, above
@@ -922,7 +1029,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); $('tourBack').click(); }
   else if (e.key === 'Escape') endTour();
 }, true);
-window.addEventListener('resize', positionTour);
+window.addEventListener('resize', () => positionTour());
+window.addEventListener('scroll', () => positionTour(), { passive: true });
 startTour();   // the walkthrough opens on load
 requestAnimationFrame(tick);
 
