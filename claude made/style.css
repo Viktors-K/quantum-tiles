@@ -1,11 +1,11 @@
 /* Everything is sized in rem, and the root font size follows the window height,
    so the whole page scales down on 1080p screens and never needs scrolling. */
-html { font-size: clamp(10px, 1.55vh, 16px); }
+html { font-size: clamp(11px, 1.72vh, 17.5px); }
 body { overflow: hidden; }
 
 /* Game-specific styles only. Layout, spacing, colours of UI chrome come from Bootstrap classes in index.html. */
 :root {
-  --lane-w: 6.875rem;
+  --lane-w: 8.75rem;
   --nav-h: 57px;
   --measure-h: 6rem;
   --zone-h: 7.5rem;
