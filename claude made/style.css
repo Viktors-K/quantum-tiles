@@ -5,7 +5,10 @@ body { overflow: hidden; }
 
 /* Game-specific styles only. Layout, spacing, colours of UI chrome come from Bootstrap classes in index.html. */
 :root {
-  --lane-w: 8.75rem;
+  /* note area locked to Rob's chosen aspect ratio 621.25 x 1058.2 (width / height = 0.5871) */
+  --board-ratio: 0.5871;
+  --board-h: max(20rem, calc(100vh - var(--nav-h) - 2rem));
+  --lane-w: calc(var(--board-h) * var(--board-ratio) / 4);
   --nav-h: 57px;
   --measure-h: 6rem;
   --zone-h: 7.5rem;
@@ -19,11 +22,12 @@ body { overflow: hidden; }
 
 /* Composer column */
 .composer { min-width: 0; height: calc(100vh - var(--nav-h)); overflow: hidden; }
-.info-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.info-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; align-content: flex-start; }
+.info-card { width: fit-content; max-width: 32rem; }
 
 /* Board and lanes */
 /* the game column fills the whole window height below the navbar, so lane lines run top to bottom */
-.board { width: calc(var(--lane-w) * 4); height: calc(100vh - var(--nav-h) - 2rem); min-height: 20rem; background: #0d0f15; display: flex; }
+.board { width: calc(var(--lane-w) * 4); height: var(--board-h); background: #0d0f15; display: flex; }
 .lane { position: relative; width: var(--lane-w); height: 100%; border-right: 1px solid var(--bs-border-color); }
 .lane:last-of-type { border-right: none; }
 .lane-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, rgba(92, 200, 255, .18), rgba(92, 200, 255, 0)); transition: height .35s ease; }
@@ -116,7 +120,10 @@ body { overflow: hidden; }
 .flash-title { font-size: 2.5rem; color: #fff; text-shadow: 0 2px 0.75rem rgba(0, 0, 0, .6); }
 .flash-sub { font-size: 1rem; color: #fff; font-weight: 500; text-shadow: 0 2px 0.5rem rgba(0, 0, 0, .6); }
 
-#introDrawer { width: 26.25rem; }
+/* Walkthrough */
+.tour { position: fixed; inset: 0; z-index: 2500; }
+.tour-spot { position: fixed; border-radius: .6rem; box-shadow: 0 0 0 200vmax rgba(5, 7, 12, .72); outline: 2px solid var(--accent); transition: top .3s ease, left .3s ease, width .3s ease, height .3s ease; pointer-events: none; }
+.tour-card { position: fixed; width: 24rem; max-width: calc(100vw - 2rem); transition: top .3s ease, left .3s ease; }
 
 /* Drop feedback: insert between gates / replace a gate */
 .insert-marker { position: absolute; top: 2px; bottom: 2px; width: 0.25rem; margin-left: -2px; background: var(--accent); border-radius: 2px; box-shadow: 0 0 0.5rem var(--accent); z-index: 5; pointer-events: none; }
@@ -126,25 +133,27 @@ body { overflow: hidden; }
 .gate-info-icon { min-width: 2.75rem; align-self: stretch; display: flex; align-items: center; justify-content: center; }
 
 /* Visual examples in the gate info cards */
-.g-sq.xs { width: 1.125rem; height: 1.125rem; font-size: .62rem; font-weight: 600; }
-.g-plus.xs { width: 1.125rem; height: 1.125rem; }
-.g-plus.xs::before { height: 0.6875rem; width: 1.5px; } .g-plus.xs::after { width: 0.6875rem; height: 1.5px; }
-.g-dot.xs { width: 0.4375rem; height: 0.4375rem; }
-.mini-circ { display: flex; flex-direction: column; gap: 0.25rem; padding: 2px 0.25rem; border: 1px solid var(--bs-border-color); border-radius: 0.25rem; }
-.mini-wire { display: flex; align-items: center; height: 1.375rem; position: relative; }
-.mini-wire::before { content: ""; position: absolute; left: 1.125rem; right: 0; top: 50%; height: 1px; background: #6f6f6f; }
-.mini-label { width: 1.125rem; font-size: .62rem; color: var(--bs-fg-3, #8a90a6); font-family: var(--bs-font-monospace); }
-.mini-cell { width: 1.5rem; height: 1.375rem; display: flex; align-items: center; justify-content: center; position: relative; }
+.info-card .fw-semibold { font-size: 1.05rem; }
+.info-text { font-size: .9rem; }
+.g-sq.xs { width: 1.5rem; height: 1.5rem; font-size: .8rem; font-weight: 600; }
+.g-plus.xs { width: 1.5rem; height: 1.5rem; }
+.g-plus.xs::before { height: .95rem; width: 2px; } .g-plus.xs::after { width: .95rem; height: 2px; }
+.g-dot.xs { width: .55rem; height: .55rem; }
+.mini-circ { display: flex; flex-direction: column; gap: .3rem; padding: .2rem .35rem; border: 1px solid var(--bs-border-color); border-radius: .25rem; }
+.mini-wire { display: flex; align-items: center; height: 1.8rem; position: relative; }
+.mini-wire::before { content: ""; position: absolute; left: 1.4rem; right: 0; top: 50%; height: 1px; background: #6f6f6f; }
+.mini-label { width: 1.4rem; font-size: .75rem; color: var(--bs-fg-3, #8a90a6); font-family: var(--bs-font-monospace); }
+.mini-cell { width: 2rem; height: 1.8rem; display: flex; align-items: center; justify-content: center; position: relative; }
 .mini-cell.old { opacity: .5; }
-.mini-vline { position: absolute; left: 50%; margin-left: -.75px; width: 1.5px; height: 1.625rem; z-index: 1; }
+.mini-vline { position: absolute; left: 50%; margin-left: -1px; width: 2px; height: 2.1rem; z-index: 1; }
 .mini-vline.down { top: 50%; } .mini-vline.up { bottom: 50%; }
-.mini-bars { display: flex; align-items: flex-end; gap: 0.1875rem; padding: 0 0.25rem; height: 3.875rem; border-bottom: 1px solid var(--bs-border-color); }
-.mb { width: 1.125rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-.mb-bar { width: 0.75rem; background: var(--accent); border-radius: 2px 2px 0 0; }
+.mini-bars { display: flex; align-items: flex-end; gap: .3rem; padding: 0 .3rem; height: 5rem; border-bottom: 1px solid var(--bs-border-color); }
+.mb { width: 1.6rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.mb-bar { width: 1.1rem; background: var(--accent); border-radius: 2px 2px 0 0; }
 .mb-bar.zero { background: #3a3f4b; }
-.mb-pct { font-size: .58rem; line-height: 1; margin-bottom: 2px; color: var(--accent); min-height: .6rem; }
-.mb-lbl { font-size: .55rem; font-family: var(--bs-font-monospace); color: var(--bs-fg-3, #8a90a6); margin-top: 2px; }
-.info-arrow { align-self: center; color: var(--bs-fg-3, #8a90a6); font-size: 1.1rem; }
+.mb-pct { font-size: .72rem; line-height: 1; margin-bottom: 2px; color: var(--accent); min-height: .75rem; font-weight: 600; }
+.mb-lbl { font-size: .7rem; font-family: var(--bs-font-monospace); color: var(--bs-fg-3, #8a90a6); margin-top: 2px; }
+.info-arrow { align-self: center; color: var(--bs-fg-3, #8a90a6); font-size: 1.4rem; }
 
 /* Measurement blocks at the end of the chains (IBM Composer style) */
 :root { --meas-w: 6.5rem; }

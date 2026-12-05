@@ -6,14 +6,14 @@
   <title>Quantum Piano Tiles</title>
   <!-- Bootstrap 6 (alpha.2), kept locally so the game works offline -->
   <link rel="stylesheet" href="vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
   <nav class="navbar bg-body border-bottom px-3">
     <span class="navbar-brand mb-0 h1">Quantum <span class="fg-info">Piano Tiles</span></span>
-    <div class="d-flex align-items-center gap-3">
-      <button type="button" class="btn btn-outline theme-secondary btn-sm" data-bs-toggle="drawer" data-bs-target="#introDrawer">How to play</button>
+    <div id="navRight" class="d-flex align-items-center gap-3">
+      <button id="tourBtn" type="button" class="btn btn-outline theme-secondary btn-sm">How to play</button>
       <span class="fg-3 small">Score</span>
       <span id="score" class="badge theme-info fs-lg">0</span>
       <select id="levelSelect" class="form-control form-control-sm w-auto"></select>
@@ -40,7 +40,7 @@
 
       <!-- Right: composer -->
       <section class="col composer py-3 pe-3 d-flex flex-column">
-        <div class="card bg-body mb-3">
+        <div id="hintCard" class="card bg-body mb-3">
           <div class="card-body py-2">
             <p id="hint" class="small fg-3 mb-0"></p>
           </div>
@@ -70,7 +70,7 @@
               </div>
             </div>
 
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            <div id="controls" class="d-flex flex-wrap align-items-center gap-2 mt-3">
               <button id="startBtn" type="button" class="btn btn-solid theme-success btn-sm">Start round <kbd>Enter</kbd></button>
               <button id="dropBtn" type="button" class="btn btn-outline theme-info btn-sm">Drop now <kbd>Space</kbd></button>
               <button id="clearBtn" type="button" class="btn btn-outline theme-secondary btn-sm">Clear circuit</button>
@@ -95,27 +95,29 @@
         </div>
 
         <!-- What each gate does (only the gates in this level); hidden until the Gate info button is pressed -->
-        <div id="gateInfo" class="info-scroll row row-cols-1 md:row-cols-2 g-3 mt-2 mx-0 d-none"></div>
+        <div id="gateInfo" class="info-scroll d-flex flex-wrap align-items-start gap-3 mt-2 d-none"></div>
       </section>
     </div>
   </main>
 
-  <!-- Intro: Bootstrap 6 drawer -->
-  <dialog class="drawer drawer-start" id="introDrawer" aria-labelledby="introTitle">
-    <div class="drawer-header">
-      <h2 class="drawer-title h5 mb-0" id="introTitle">Quantum Piano Tiles</h2>
-      <button type="button" class="btn-close" data-bs-toggle="drawer" data-bs-target="#introDrawer" aria-label="Close"></button>
+  <!-- Walkthrough: dims the page, highlights one area at a time and explains it -->
+  <div id="tour" class="tour d-none" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div id="tourSpot" class="tour-spot"></div>
+    <div id="tourCard" class="card shadow-lg tour-card">
+      <div class="card-body">
+        <div class="small fg-3 mb-1" id="tourStep"></div>
+        <h3 class="h6 fw-semibold mb-2" id="tourTitle"></h3>
+        <p class="small mb-3" id="tourText"></p>
+        <div class="d-flex flex-row justify-content-between align-items-center gap-2">
+          <button id="tourSkip" type="button" class="btn btn-text theme-secondary btn-sm">Skip tour</button>
+          <div class="d-flex flex-row gap-2">
+            <button id="tourBack" type="button" class="btn btn-outline theme-secondary btn-sm">Back</button>
+            <button id="tourNext" type="button" class="btn btn-solid theme-info btn-sm">Next</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="drawer-body">
-      <p>The 4 lanes are the 4 states of two qubits, written q1 q0: <b>00, 01, 10, 11</b>.</p>
-      <p>Notes fall down the lanes. Each note shows a probability. Build a quantum circuit in the composer so that each lane's probability is <b>at least</b> as high as the note falling into it.</p>
-      <p>When a note reaches the accept zone it is checked against your circuit. After each accepted note, the bottom row shows a real-style measurement of your circuit: 100 shots.</p>
-      <p class="mb-0">Drag gates from above the circuit onto the q[0] and q[1] wires. Press <kbd>Start round</kbd> when your circuit is ready, or switch on auto-start.</p>
-    </div>
-    <div class="drawer-footer">
-      <button type="button" class="btn btn-solid theme-info" id="introStart">Let's play</button>
-    </div>
-  </dialog>
+  </div>
 
   <!-- Level complete -->
   <div id="overlay" class="overlay position-fixed top-0 start-0 w-100 h-100 d-none align-items-center justify-content-center">
@@ -131,7 +133,6 @@
     <div id="flashText" class="flash-text text-center fw-bold"></div>
   </div>
 
-  <script src="vendor/bootstrap.bundle.js"></script>
-  <script src="game.js?v=9"></script>
+  <script src="game.js?v=11"></script>
 </body>
 </html>

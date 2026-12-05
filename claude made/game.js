@@ -320,7 +320,7 @@ function miniBars(p) {
   return `<div class="mini-bars">${p.map((v, i) => `
     <div class="mb">
       <span class="mb-pct">${v > EPS ? Math.round(v * 100) : ''}</span>
-      <div class="mb-bar ${v > EPS ? '' : 'zero'}" style="height:${Math.max(.125, v * 2.125)}rem"></div>
+      <div class="mb-bar ${v > EPS ? '' : 'zero'}" style="height:${Math.max(.15, v * 3.3)}rem"></div>
       <span class="mb-lbl">${LABELS[i]}</span>
     </div>`).join('')}</div>`;
 }
@@ -331,14 +331,13 @@ const METER_SVG = '<svg viewBox="0 0 32 32" width="30" height="30" class="meter-
 function measurementCard() {
   const p = Sim.probs(Sim.run([{ q0: 'H', q1: null }]));
   const shots = Sim.sample(p, 100).map(v => v / 100);
-  return `<div class="col">
-    <div class="card bg-body h-100">
+  return `<div class="card bg-body info-card">
       <div class="card-body py-2 d-flex flex-row align-items-center gap-3">
         <div class="gate-info-icon"><div class="meas-icon">${METER_SVG}</div></div>
         <div>
           <div class="fw-semibold">Measurement → classical bits c</div>
-          <div class="small fg-3 mb-1">At the end of the chain every qubit is measured. The superposition collapses to a plain 0 or 1, picked at random with the lane's probability, and written to a classical bit: <b>q0 → c[0]</b>, <b>q1 → c[1]</b>. Read c1 c0 together and you get the lane.</div>
-          <div class="small fg-3 mb-2">One measurement gives one answer, so the game measures <b>100 times</b> (shots). That's why a 50 / 50 circuit shows something like 56 / 44.</div>
+          <div class="info-text fg-3 mb-1">At the end of the chain every qubit is measured. The superposition collapses to a plain 0 or 1, picked at random with the lane's probability, and written to a classical bit: <b>q0 → c[0]</b>, <b>q1 → c[1]</b>. Read c1 c0 together and you get the lane.</div>
+          <div class="info-text fg-3 mb-2">One measurement gives one answer, so the game measures <b>100 times</b> (shots). That's why a 50 / 50 circuit shows something like 56 / 44.</div>
           <div class="info-ex d-flex flex-row align-items-end gap-2">
             ${miniCircuit([{ q0: 'H', q1: null }])}
             <div class="text-center"><div class="mb-lbl">theory</div>${miniBars(p)}</div>
@@ -347,7 +346,6 @@ function measurementCard() {
           </div>
         </div>
       </div>
-    </div>
   </div>`;
 }
 
@@ -361,17 +359,15 @@ function renderGateInfo() {
         ${miniBars(before)}<span class="info-arrow">→</span>${miniBars(after)}
       </div>`;
     }).join('');
-    return `<div class="col">
-      <div class="card bg-body h-100">
+    return `<div class="card bg-body info-card">
         <div class="card-body py-2 d-flex flex-row align-items-center gap-3">
           <div class="gate-info-icon">${iconHTML(g)}</div>
           <div>
             <div class="fw-semibold">${i.name}</div>
-            <div class="small fg-3 mb-2">${i.text}</div>
+            <div class="info-text fg-3 mb-2">${i.text}</div>
             <div class="d-flex flex-column gap-2">${examples}</div>
           </div>
         </div>
-      </div>
     </div>`;
   }).join('') + measurementCard();
 }
@@ -724,7 +720,7 @@ function sfxWin() { [0,1,2,3].forEach(i => setTimeout(() => tone(LANE_FREQ[i] * 
 
 /* =====================  Input and boot  ===================== */
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (tourOpen() || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); if (notes.some(n => !n.done)) fastDrop = true; }
   if (e.code === 'Enter') { e.preventDefault(); requestStart(); }
   const map = { KeyX: 'X', KeyH: 'H', KeyC: 'CNOT', KeyV: 'CH' };
@@ -761,10 +757,81 @@ fitSlots();
 window.addEventListener('resize', () => { fitSlots(); renderCircuit(); notes.forEach(n => { n.h = n.el.offsetHeight; }); });
 
 startLevel(0);
-// intro text lives in a Bootstrap 6 drawer; open it on first load
-const intro = window.bootstrap.Drawer.getOrCreateInstance($('introDrawer'));
-intro.show();
-$('introStart').onclick = () => { audio(); intro.hide(); };
+/* =====================  Walkthrough  ===================== */
+const TOUR = [
+  { title: 'Welcome to Quantum Piano Tiles',
+    text: 'Notes fall down, and you catch them with a real quantum circuit. This short tour shows what is where. Use the buttons or the ← → keys.' },
+  { sel: '#board', title: 'The game',
+    text: 'Notes fall down four lanes. Each lane is one state of two qubits, written q1 q0: 00, 01, 10, 11. The % on a note is how likely its lane has to be.' },
+  { sel: '#zone', title: 'Theoretical %',
+    text: 'The exact probability of each lane for the circuit you built. When a note touches this band it passes if the lane\'s % is at least the note\'s %. If not, the screen flashes and the level restarts.' },
+  { sel: '#measure', title: 'Measurement window',
+    text: 'After every accepted note your circuit is measured 100 times, like on real quantum hardware. The bars are the real results, the white line is the theory, so 50% can come out as 56 / 44.' },
+  { sel: '#palette', title: 'Gates',
+    text: 'The gates you can use in this level. The bubble shows how many of each are left.' },
+  { sel: '#circuit', title: 'Composer',
+    text: 'Drag gates onto q[0] and q[1]. Drop between two gates to squeeze in, on a gate to replace it, drag a gate off to remove it. The grey blocks at the end measure the qubits into the classical bits c.' },
+  { sel: '#controls', title: 'Controls',
+    text: 'Start round releases the next notes (Enter). Drop now makes falling notes come down fast (Space). Switch on auto-start for a continuous game.' },
+  { sel: '#infoBtn', title: 'Gate info',
+    text: 'Open this any time for picture explanations of every gate and of measurement.' },
+  { sel: '#hintCard', title: 'Level tip',
+    text: 'A tip for the current level. Fail a level three times and a hint button with the answer appears.' },
+  { sel: '#navRight', title: 'Score and levels',
+    text: 'Your score, and the level picker with infinite mode. "How to play" replays this tour.' },
+];
+let tourIdx = -1;
+
+function startTour() { tourIdx = 0; $('tour').classList.remove('d-none'); showTourStep(); }
+function endTour() { tourIdx = -1; $('tour').classList.add('d-none'); audio(); }
+function tourOpen() { return tourIdx >= 0; }
+
+function showTourStep() {
+  const st = TOUR[tourIdx];
+  $('tourStep').textContent = `${tourIdx + 1} / ${TOUR.length}`;
+  $('tourTitle').textContent = st.title;
+  $('tourText').textContent = st.text;
+  $('tourBack').disabled = tourIdx === 0;
+  $('tourNext').textContent = tourIdx === TOUR.length - 1 ? "Let's play" : 'Next';
+  positionTour();
+}
+
+function positionTour() {
+  if (!tourOpen()) return;
+  const st = TOUR[tourIdx], spot = $('tourSpot'), card = $('tourCard');
+  const W = innerWidth, Hh = innerHeight, pad = 6, gap = 14;
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  const el = st.sel && document.querySelector(st.sel);
+  if (!el) { // centred welcome card, no highlight
+    Object.assign(spot.style, { left: W / 2 + 'px', top: Hh / 2 + 'px', width: '0px', height: '0px' });
+    Object.assign(card.style, { left: (W - cw) / 2 + 'px', top: (Hh - ch) / 2 + 'px' });
+    return;
+  }
+  const r = el.getBoundingClientRect();
+  const box = { left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 };
+  Object.assign(spot.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' });
+  // put the card on the side with the most room: right, left, below, above
+  let x, y;
+  if (W - (box.left + box.width) >= cw + gap) { x = box.left + box.width + gap; y = box.top; }
+  else if (box.left >= cw + gap) { x = box.left - cw - gap; y = box.top; }
+  else if (Hh - (box.top + box.height) >= ch + gap) { x = box.left; y = box.top + box.height + gap; }
+  else { x = box.left; y = box.top - ch - gap; }
+  x = Math.min(Math.max(8, x), W - cw - 8); y = Math.min(Math.max(8, y), Hh - ch - 8);
+  Object.assign(card.style, { left: x + 'px', top: y + 'px' });
+}
+
+$('tourNext').onclick = () => { if (tourIdx >= TOUR.length - 1) endTour(); else { tourIdx++; showTourStep(); } };
+$('tourBack').onclick = () => { if (tourIdx > 0) { tourIdx--; showTourStep(); } };
+$('tourSkip').onclick = endTour;
+$('tourBtn').onclick = startTour;
+document.addEventListener('keydown', e => {
+  if (!tourOpen()) return;
+  if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); $('tourNext').click(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); $('tourBack').click(); }
+  else if (e.key === 'Escape') endTour();
+}, true);
+window.addEventListener('resize', positionTour);
+startTour();   // the walkthrough opens on load
 requestAnimationFrame(tick);
 
 // expose for tests
