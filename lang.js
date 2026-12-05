@@ -15,7 +15,7 @@ window.I18N = {
 
     level1: 'Level 1: the X gate', level2: 'Level 2: the H gate', level3: 'Level 3: H and X',
     level4: 'Level 4: CNOT and entanglement', level5: 'Level 5: controlled-H', level6: 'Level 6: Z and interference', level7: 'Level 7: Z with CNOT and controlled-H',
-    level_inf: 'Infinite mode', inf_stage: 'Stage {n}: harder chords, faster notes',
+    level_inf: 'Infinite mode', made_by: 'Made by', inf_stage: 'Stage {n}: harder chords, faster notes',
 
     next_note: 'Next note in {s} s', line_in: '{s} s',
     try_again: 'Try again', game_over: 'Game over · score {score}',
@@ -76,7 +76,7 @@ window.I18N = {
 
     level1: '1. līmenis: X vārti', level2: '2. līmenis: H vārti', level3: '3. līmenis: H un X',
     level4: '4. līmenis: CNOT un sapīšanās', level5: '5. līmenis: kontrolētie H', level6: '6. līmenis: Z un interference', level7: '7. līmenis: Z ar CNOT un kontrolētajiem H',
-    level_inf: 'Bezgalīgais režīms', inf_stage: '{n}. posms: grūtāki akordi, ātrākas notis',
+    level_inf: 'Bezgalīgais režīms', made_by: 'Veidoja', inf_stage: '{n}. posms: grūtāki akordi, ātrākas notis',
 
     next_note: 'Nākamā nots pēc {s} s', line_in: '{s} s',
     try_again: 'Mēģini vēlreiz', game_over: 'Spēle beigusies · punkti {score}',

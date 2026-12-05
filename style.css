@@ -246,6 +246,9 @@ body { overflow: hidden; }
 [data-bs-theme="light"] .tour-spot { box-shadow: 0 0 0 200vmax rgba(20, 26, 40, .55); }
 .theme-btn { min-width: 2.4rem; font-size: 1.05rem; line-height: 1; }
 
+/* tiny credits line at the bottom of the composer column */
+.site-footer { margin-top: auto; padding-top: .5rem; font-size: .75rem; text-align: right; flex: none; }
+
 /* navbar: on desktop the settings sit inline (How to play first) and there is no ☰ button */
 .nav-settings { display: contents; }
 .nav-settings #tourBtn { order: -1; }
