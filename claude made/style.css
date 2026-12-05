@@ -1,0 +1,82 @@
+/* Game-specific styles only. Layout, spacing, colours of UI chrome come from Bootstrap classes in index.html. */
+:root {
+  --lane-w: 110px;
+  --board-h: 500px;
+  --zone-h: 120px;
+  --gate-x: #4c8dff;
+  --gate-h: #ff5c6c;
+  --gate-cnot: #a78bfa;
+  --gate-ch: #f59e0b;
+  --accent: #5cc8ff;
+}
+
+.game-col { max-width: calc(var(--lane-w) * 4 + 2rem); }
+
+/* Board and lanes */
+.board { width: calc(var(--lane-w) * 4); height: var(--board-h); margin: 0 auto; background: #0d0f15; display: flex; }
+.lane { position: relative; width: var(--lane-w); height: 100%; border-right: 1px solid var(--bs-border-color); }
+.lane:last-of-type { border-right: none; }
+.lane-fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, rgba(92, 200, 255, .18), rgba(92, 200, 255, 0)); transition: height .35s ease; }
+
+/* Accept zone: tall band at the bottom of the board, shows each lane's probability */
+.zone { height: var(--zone-h); border-top: 3px solid var(--accent); box-shadow: 0 -6px 18px rgba(92, 200, 255, .35); background: rgba(92, 200, 255, .07); z-index: 1; }
+.zone-cell { width: var(--lane-w); border-right: 1px solid var(--bs-border-color); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.zone-cell:last-child { border-right: none; }
+.zone-cell.flash-ok { animation: flashOk .5s ease; }
+.zone-cell.flash-bad { animation: flashBad .6s ease; }
+@keyframes flashOk { 30% { background: rgba(74, 222, 128, .35); } }
+@keyframes flashBad { 30% { background: rgba(248, 113, 113, .45); } }
+
+.countdown { bottom: calc(var(--zone-h) + 8px); z-index: 3; white-space: nowrap; }
+
+/* Notes */
+.note { position: absolute; width: calc(var(--lane-w) - 20px); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; color: #0d0f15; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); z-index: 2; }
+.note-full { background: #e8eaf2; }
+.note-half { background: var(--accent); }
+.note-low { background: var(--gate-cnot); }
+.note.ok { outline: 3px solid var(--bs-success); }
+.note.warn { outline: 3px solid var(--bs-danger); }
+.note.hit { animation: hit .45s ease forwards; }
+.note.miss { animation: miss .6s ease forwards; }
+@keyframes hit { to { transform: scale(1.2); opacity: 0; } }
+@keyframes miss { 50% { background: var(--bs-danger); } to { opacity: .2; } }
+
+/* Measurement row, aligned with lanes */
+.measure { width: calc(var(--lane-w) * 4); margin: 0 auto; height: 86px; }
+.mcell { width: var(--lane-w); position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 4px; border-right: 1px solid var(--bs-border-color); }
+.mcell:last-child { border-right: none; }
+.mbar { width: 44px; background: var(--accent); border-radius: 4px 4px 0 0; transition: height .4s ease; }
+.mtheory { position: absolute; width: 64px; height: 2px; background: #fff; opacity: .75; }
+.measure.stale { opacity: .45; }
+
+/* Gates */
+.gate { width: 44px; height: 40px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem; color: #fff; user-select: none; }
+.g-X { background: var(--gate-x); }
+.g-H { background: var(--gate-h); }
+.g-CNOT { background: var(--gate-cnot); }
+.g-CH { background: var(--gate-ch); }
+.pal { cursor: pointer; border: 2px solid transparent; border-radius: 8px; padding: 4px 6px; }
+.pal.sel { border-color: var(--accent); background: rgba(92, 200, 255, .1); }
+.pal.off { opacity: .3; cursor: not-allowed; }
+
+/* Circuit */
+.wire { height: 54px; }
+.wire-label { width: 36px; font-family: var(--bs-font-monospace); }
+.slots::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 2px; background: #555c74; }
+.slot { width: 60px; height: 44px; border: 1px dashed #3a4057; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; z-index: 1; }
+.slot:hover { border-color: var(--accent); background: rgba(92, 200, 255, .06); }
+.ctrl-dot { width: 16px; height: 16px; border-radius: 50%; position: relative; z-index: 2; }
+.target-plus { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; background: var(--gate-cnot); position: relative; z-index: 2; }
+.target-plus::before, .target-plus::after { content: ""; position: absolute; background: #fff; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.target-plus::before { width: 3px; height: 24px; }
+.target-plus::after { width: 24px; height: 3px; }
+.vline { position: absolute; width: 3px; left: 50%; margin-left: -1.5px; height: 42px; z-index: 1; }
+.vline.down { top: 50%; }
+.vline.up { bottom: 50%; }
+.vline.c-CNOT, .ctrl-dot.c-CNOT { background: var(--gate-cnot); }
+.vline.c-CH, .ctrl-dot.c-CH { background: var(--gate-ch); }
+
+/* Overlay */
+.overlay { background: rgba(8, 10, 16, .78); z-index: 1050; }
+.overlay.show { display: flex !important; }
+.overlay-box { max-width: 460px; }
