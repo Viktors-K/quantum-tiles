@@ -282,27 +282,112 @@ function renderPalette() {
     d.className = 'pal' + (selected === g ? ' sel' : '') + (left <= 0 ? ' off' : '');
     d.className += ' d-flex flex-column align-items-center';
     d.innerHTML = `${g === 'CNOT' ? '<div class="target-plus"></div>' : `<div class="gate g-${g}">${sym}</div>`}<small class="text-secondary">${name}</small><small class="text-secondary">${level().infinite ? '' : left + ' left'}</small>`;
-    d.onclick = () => { if (left > 0) { selected = selected === g ? null : g; renderPalette(); } };
+    d.dataset.gate = g;
+    // drag from the palette onto a slot; a plain click still selects (click-a-slot fallback)
+    d.onpointerdown = e => { if (left > 0) startDrag(e, g, null); };
     $('palette').appendChild(d);
   }
 }
 
-function placeAt(col, row) {
+function isControlled(g) { return g === 'CNOT' || g === 'CH'; }
+
+// what gate sits at (col,row), if any
+function gateAt(col, row) {
   const cur = circuit[col];
-  // clicking an occupied spot removes what is there
-  if (cur && cur.type) { circuit[col] = null; return changed(); }
-  if (cur && cur['q' + row]) { cur['q' + row] = null; if (!cur.q0 && !cur.q1) circuit[col] = null; return changed(); }
-  if (!selected) return flashHint('Pick a gate first.');
-  if (remaining(selected) <= 0) return;
-  if (selected === 'CNOT' || selected === 'CH') {
-    if (cur) return flashHint('Controlled gates need an empty column.');
-    circuit[col] = { type: selected, target: row };
+  if (!cur) return null;
+  if (cur.type) return cur.type;
+  return cur['q' + row] || null;
+}
+
+function removeAt(col, row) {
+  const cur = circuit[col];
+  if (!cur) return;
+  if (cur.type) circuit[col] = null;
+  else { cur['q' + row] = null; if (!cur.q0 && !cur.q1) circuit[col] = null; }
+}
+
+// place gate g at (col,row); returns true on success
+function tryPlace(g, col, row) {
+  if (remaining(g) <= 0) { flashHint(`No ${g} gates left in this level.`); return false; }
+  const cur = circuit[col];
+  if (isControlled(g)) {
+    if (cur) { flashHint('Controlled gates need an empty column.'); return false; }
+    circuit[col] = { type: g, target: row };
   } else {
+    if (cur && cur.type) { flashHint('That column holds a controlled gate.'); return false; }
+    if (cur && cur['q' + row]) { flashHint('That slot is taken.'); return false; }
     if (!circuit[col]) circuit[col] = { q0: null, q1: null };
-    circuit[col]['q' + row] = selected;
+    circuit[col]['q' + row] = g;
   }
-  if (remaining(selected) <= 0) selected = null;
-  changed();
+  return true;
+}
+
+// click on a slot: remove what is there, or place the selected gate (keyboard / click fallback)
+function placeAt(col, row) {
+  if (gateAt(col, row)) { removeAt(col, row); return changed(); }
+  if (!selected) return flashHint('Drag a gate from above onto the circuit.');
+  if (tryPlace(selected, col, row)) { if (remaining(selected) <= 0) selected = null; changed(); }
+}
+
+/* ---------- drag & drop (pointer events: works with mouse and touch) ---------- */
+let drag = null;
+
+function startDrag(e, gate, from) {
+  e.preventDefault();
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.innerHTML = gate === 'CNOT' ? '<div class="target-plus"></div>' : `<div class="gate g-${gate}">${gate === 'CH' ? 'cH' : gate}</div>`;
+  document.body.appendChild(ghost);
+  drag = { gate, from, ghost, x0: e.clientX, y0: e.clientY, moved: false, over: null };
+  moveGhost(e);
+  document.addEventListener('pointermove', onDragMove);
+  document.addEventListener('pointerup', onDragEnd, { once: true });
+}
+
+function slotUnder(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  return el ? el.closest('.slot') : null;
+}
+
+function moveGhost(e) {
+  drag.ghost.style.left = e.clientX + 'px';
+  drag.ghost.style.top = e.clientY + 'px';
+}
+
+function onDragMove(e) {
+  if (!drag) return;
+  if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 5) drag.moved = true;
+  drag.ghost.classList.toggle('visible', drag.moved);
+  moveGhost(e);
+  const slot = slotUnder(e);
+  if (drag.over && drag.over !== slot) drag.over.classList.remove('drop-target');
+  if (slot) slot.classList.add('drop-target');
+  drag.over = slot;
+}
+
+function onDragEnd(e) {
+  document.removeEventListener('pointermove', onDragMove);
+  if (!drag) return;
+  const { gate, from, ghost, moved } = drag;
+  ghost.remove();
+  if (drag.over) drag.over.classList.remove('drop-target');
+  drag = null;
+
+  if (!moved) { // a plain click
+    if (from) { removeAt(from.col, from.row); changed(); }
+    else { selected = selected === gate ? null : gate; renderPalette(); }
+    return;
+  }
+  const slot = slotUnder(e);
+  if (from) {
+    // moving a placed gate: lift it first, drop it elsewhere or off the circuit to delete
+    const saved = JSON.parse(JSON.stringify(circuit));
+    removeAt(from.col, from.row);
+    if (slot && !tryPlace(gate, +slot.dataset.col, +slot.dataset.row)) circuit = saved;
+    changed();
+  } else if (slot) {
+    if (tryPlace(gate, +slot.dataset.col, +slot.dataset.row)) changed();
+  }
 }
 
 function changed() { renderCircuit(); renderPalette(); updateProbs(); sfxClick(); }
@@ -326,7 +411,11 @@ function renderCircuit() {
         const g = col['q' + row];
         s.innerHTML = `<div class="gate g-${g}">${g}</div>`;
       }
-      s.onclick = () => placeAt(c, row);
+      s.dataset.col = c; s.dataset.row = row;
+      const g = gateAt(c, row);
+      // placed gates can be dragged to another slot, or dragged off the circuit to delete them
+      s.onpointerdown = e => { if (g) startDrag(e, g, { col: c, row }); };
+      s.onclick = () => { if (!g) placeAt(c, row); };
       r.appendChild(s);
     }
   }

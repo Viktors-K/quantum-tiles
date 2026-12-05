@@ -80,3 +80,10 @@
 .overlay { background: rgba(8, 10, 16, .78); z-index: 1050; }
 .overlay.show { display: flex !important; }
 .overlay-box { max-width: 460px; }
+
+/* Drag & drop */
+.pal, .slot { touch-action: none; }
+.pal:not(.off) { cursor: grab; }
+.drag-ghost { position: fixed; z-index: 2000; pointer-events: none; transform: translate(-50%, -50%) scale(1.1); opacity: 0; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .5)); }
+.drag-ghost.visible { opacity: .95; }
+.slot.drop-target { border-color: var(--accent); border-style: solid; background: rgba(92, 200, 255, .15); }
