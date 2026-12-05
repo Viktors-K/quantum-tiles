@@ -4,7 +4,7 @@
 const Sim = (() => {
   const S = Math.SQRT1_2;
   // single-qubit gates as 2x2 real matrices (all our gates are real)
-  const G = { X: [[0,1],[1,0]], H: [[S,S],[S,-S]] };
+  const G = { X: [[0,1],[1,0]], H: [[S,S],[S,-S]], Z: [[1,0],[0,-1]] };   // Z flips the sign (phase) of |1>
 
   function apply1(state, m, q, control = null) {
     const out = state.map(a => ({ re: a.re, im: a.im }));
@@ -20,7 +20,7 @@ const Sim = (() => {
     return out;
   }
 
-  // circuit: array of columns; column = {q0:'X'|'H'|null, q1:...} or {type:'CNOT'|'CH', target:0|1}
+  // circuit: array of columns; column = {q0:'X'|'H'|'Z'|null, q1:...} or {type:'CNOT'|'CH', target:0|1}
   function run(circuit) {
     let st = [{re:1,im:0},{re:0,im:0},{re:0,im:0},{re:0,im:0}];
     for (const col of circuit) {
@@ -56,23 +56,24 @@ const pct = v => (Math.round(v * 1000) / 10) + '%';
    chord = list of [laneIndex, requiredProbability] that fall together */
 const L = (s) => LABELS.indexOf(s);
 const LEVELS = [
-  { name: 'Level 1: the X gate', gates: { X: 1 },
-    hint: 'X flips a qubit from 0 to 1. Lanes are written q1 q0, so X on q0 moves you from 00 to 01, and X on q1 moves you to 10.',
+  { gates: { X: 1 },
     waves: [ [[L('01'),1]], [[L('10'),1]], [[L('00'),1]] ] },
-  { name: 'Level 2: the H gate', gates: { H: 1 },
-    hint: 'H puts a qubit into superposition: 50% 0 and 50% 1. Two notes of 50% at once can only be played with superposition.',
+  { gates: { H: 1 },
     waves: [ [[L('00'),.5],[L('01'),.5]], [[L('00'),.5],[L('10'),.5]], [[L('00'),1]] ] },
-  { name: 'Level 3: H and X', gates: { H: 1, X: 1 },
-    hint: 'Combine them. X on one qubit picks the side, H on the other splits it. Try H on q0 and X on q1.',
+  { gates: { H: 1, X: 1 },
     waves: [ [[L('10'),.5],[L('11'),.5]], [[L('01'),.5],[L('11'),.5]], [[L('10'),1]], [[L('00'),.5],[L('01'),.5]] ] },
-  { name: 'Level 4: CNOT and entanglement', gates: { H: 1, X: 1, CNOT: 1 },
-    hint: 'CNOT flips the target qubit only when the control qubit is 1. H on q0 and then CNOT gives an entangled Bell state: only 00 and 11, never 01 or 10. Watch the measurement panel.',
+  { gates: { H: 1, X: 1, CNOT: 1 },
     waves: [ [[L('11'),1]], [[L('00'),.5],[L('11'),.5]], [[L('01'),.5],[L('10'),.5]] ] },
-  { name: 'Level 5: controlled-H', gates: { H: 1, X: 1, CH: 1 },
-    hint: 'Controlled-H applies H to the target only when the control is 1. That lets you make uneven splits like 50 / 25 / 25.',
+  { gates: { H: 1, X: 1, CH: 1 },
     waves: [ [[L('01'),.5],[L('11'),.5]], [[L('00'),.5],[L('01'),.25],[L('11'),.25]], [[L('00'),.5],[L('10'),.25],[L('11'),.25]] ] },
-  { name: 'Infinite mode', infinite: true, gates: { X: 9, H: 9, CNOT: 9, CH: 9 },
-    hint: 'Endless notes built from random circuits. Every note you play scores. Pauses get shorter as you go.', waves: [] },
+  // Level 6: Z only changes the sign (phase), so on its own it never moves a %. Between two H gates it
+  // makes the two halves interfere: H Z H = X, so 01 at 100% is reachable without an X gate.
+  { gates: { H: 2, Z: 1 },
+    waves: [ [[L('00'),.5],[L('01'),.5]], [[L('01'),1]], [[L('00'),.5],[L('10'),.5]], [[L('10'),1]] ] },
+  // Level 7: Z together with CNOT and controlled-H
+  { gates: { H: 2, Z: 1, CNOT: 1, CH: 1 },
+    waves: [ [[L('00'),.5],[L('11'),.5]], [[L('11'),1]], [[L('01'),.5],[L('11'),.5]], [[L('10'),.5],[L('11'),.5]], [[L('00'),.5],[L('10'),.25],[L('11'),.25]] ] },
+  { infinite: true, gates: { X: 9, H: 9, Z: 9, CNOT: 9, CH: 9 }, waves: [] },
 ];
 
 /* =====================  Game state  ===================== */
@@ -93,6 +94,38 @@ const $ = id => document.getElementById(id);
 const board = $('board');
 
 function level() { return LEVELS[levelIdx]; }
+const levelName = (i = levelIdx) => t(LEVELS[i].infinite ? 'level_inf' : 'level' + (i + 1));
+
+/* =====================  Language  =====================
+   texts live in lang.js (window.I18N); t('key', {var}) fills in {var} placeholders */
+let LANG = 'en';
+try { LANG = localStorage.getItem('qpt-lang') || ((navigator.language || '').startsWith('lv') ? 'lv' : 'en'); } catch (e) {}
+if (!I18N[LANG]) LANG = 'en';
+function t(key, vars = {}) {
+  const s = I18N[LANG][key] ?? I18N.en[key] ?? key;
+  return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m) : s;
+}
+let overlayRender = null, helpShown = null;
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('#langToggle [data-lang]').forEach(b => {
+    const on = b.dataset.lang === LANG;
+    b.classList.toggle('btn-solid', on); b.classList.toggle('btn-outline', !on);
+    b.classList.toggle('theme-info', on); b.classList.toggle('theme-secondary', !on);
+    b.setAttribute('aria-pressed', on);
+  });
+}
+function setLang(l) {
+  if (!I18N[l]) return;
+  LANG = l;
+  try { localStorage.setItem('qpt-lang', l); } catch (e) {}
+  applyLang();
+  renderLevels(); renderPalette(); renderGateInfo(); renderHistory();
+  if (helpShown !== null) showHelp(helpShown);
+  if (overlayRender) overlayRender();
+  if (tourOpen()) showTourStep();
+}
 
 function startLevel(i) {
   levelIdx = i; circuit = Array(SLOTS).fill(null); selected = null;
@@ -100,8 +133,9 @@ function startLevel(i) {
   const lv = level();
   waveQueue = lv.infinite ? [] : lv.waves.map(w => w.slice());
   if (lv.infinite) score = 0;
-  fallTime = lv.infinite ? 7 : 7; gap = 1.2; nextSpawnIn = 1.0; waveNum = 0; playedInLevel = 0;
-    $('hint').textContent = lv.hint;
+  showScore();
+  // seconds a note takes to reach the line: slower from level 3 on, where the circuits get harder
+  fallTime = lv.infinite ? 12 : i < 2 ? 9 : 12; gap = 1.2; nextSpawnIn = 1.0; waveNum = 0; playedInLevel = 0;
   startRequested = false; clearTimeout(resetTimer);
   renderMeasure(null);
   renderLevels(); renderPalette(); renderCircuit(); updateProbs(); renderHelp(); renderGateInfo();
@@ -110,13 +144,13 @@ function startLevel(i) {
 
 /* Infinite mode: build a random circuit, use its probabilities as the next chord */
 function randomChord() {
-  const types = ['X','H','CNOT','CH'];
+  const types = ['X','H','Z','CNOT','CH'];
   const ops = 1 + Math.floor(Math.random() * Math.min(3, 1 + waveNum / 3));
   const c = [];
   for (let k = 0; k < ops; k++) {
-    const t = types[Math.floor(Math.random() * types.length)];
-    if (t === 'CNOT' || t === 'CH') c.push({ type: t, target: Math.random() < .5 ? 0 : 1 });
-    else c.push(Math.random() < .5 ? { q0: t, q1: null } : { q0: null, q1: t });
+    const gt = types[Math.floor(Math.random() * types.length)];
+    if (gt === 'CNOT' || gt === 'CH') c.push({ type: gt, target: Math.random() < .5 ? 0 : 1 });
+    else c.push(Math.random() < .5 ? { q0: gt, q1: null } : { q0: null, q1: gt });
   }
   const p = Sim.probs(Sim.run(c));
   const chord = [];
@@ -140,8 +174,8 @@ function spawnChord(chord) {
   }
 }
 
-function tick(t) {
-  const dt = Math.min(.05, (t - lastT) / 1000 || 0); lastT = t;
+function tick(ts) {
+  const dt = Math.min(.05, (ts - lastT) / 1000 || 0); lastT = ts;
   if (running) step(dt);
   requestAnimationFrame(tick);
 }
@@ -162,7 +196,7 @@ function step(dt) {
       startRequested = false; nextSpawnIn = 0;
     }
     nextSpawnIn -= dt;
-    if (autoStart) $('countdown').textContent = nextSpawnIn > 0 ? `Next note in ${nextSpawnIn.toFixed(1)} s` : '';
+    if (autoStart) $('countdown').textContent = nextSpawnIn > 0 ? t('next_note', { s: nextSpawnIn.toFixed(1) }) : '';
     if (nextSpawnIn <= 0) {
       spawnChord(lv.infinite ? randomChord() : waveQueue.shift());
       nextSpawnIn = gap;
@@ -171,7 +205,7 @@ function step(dt) {
   } else {
     const first = active[0];
     const secs = Math.max(0, (HIT_Y - (first.y + first.h)) / (HIT_Y / fallTime));
-    $('countdown').textContent = fastDrop ? '' : `Line in ${secs.toFixed(1)} s · press Space to drop now`;
+    $('countdown').textContent = fastDrop ? '' : t('line_in', { s: secs.toFixed(1) });
   }
   const speed = (HIT_Y / fallTime) * (fastDrop ? 6 : 1);
   const p = currentProbs();
@@ -202,17 +236,18 @@ function judgeWave(w, p, HIT_Y) {
     const f = failed[0];
     failCount[levelIdx] = (failCount[levelIdx] || 0) + 1;
     lastFailedChord = chord.map(n => [n.lane, n.req]);
-    const msg = `Lane ${LABELS[f.lane]} needed ${pct(f.req)}, your circuit gave ${pct(p[f.lane])}`;
+    logRound(chord, p, null, false);
+    const msg = t('fail_msg', { lane: LABELS[f.lane], need: pct(f.req), got: pct(p[f.lane]) });
     // no popup: flash the screen, then reset the level and the composer automatically
-    flashScreen(level().infinite ? `Game over · score ${score}` : 'Try again', msg);
+    flashScreen(level().infinite ? t('game_over', { score }) : t('try_again'), msg);
     resetTimer = setTimeout(() => startLevel(levelIdx), 900);
   } else {
     chord.forEach(n => n.el.classList.add('hit'));
     score += chord.length; playedInLevel += chord.length;
-    $('score').textContent = score;
+    showScore();
     chord.forEach((n, i) => setTimeout(() => playNote(n.lane), i * 90));
-    showMeasurement(p);
-    if (level().infinite) { fallTime = Math.max(3.5, fallTime - .15); gap = Math.max(.6, gap - .03); }
+    logRound(chord, p, showMeasurement(p), true);
+    if (level().infinite) { fallTime = Math.max(6, fallTime - .15); gap = Math.max(.6, gap - .03); }
   }
   setTimeout(() => { chord.forEach(n => n.el.remove()); notes = notes.filter(n => !chord.includes(n)); }, 700);
 }
@@ -220,9 +255,10 @@ function judgeWave(w, p, HIT_Y) {
 function levelComplete() {
   running = false;
   const last = levelIdx >= LEVELS.length - 2;
-  showOverlay(`${level().name} complete`, `You played ${playedInLevel} notes.`,
-    last ? [['Infinite mode', () => startLevel(LEVELS.length - 1), true], ['Replay', () => startLevel(levelIdx)]]
-         : [['Next level', () => startLevel(levelIdx + 1), true], ['Replay', () => startLevel(levelIdx)]]);
+  overlayRender = () => showOverlay(t('complete', { name: levelName() }), t('played', { n: playedInLevel }),
+    last ? [[t('infinite'), () => startLevel(LEVELS.length - 1), true], [t('replay'), () => startLevel(levelIdx)]]
+         : [[t('next_level'), () => startLevel(levelIdx + 1), true], [t('replay'), () => startLevel(levelIdx)]]);
+  overlayRender();
   sfxWin();
 }
 
@@ -231,7 +267,7 @@ function currentProbs() { return Sim.probs(Sim.run(circuit)); }
 
 function updateProbs() {
   const p = currentProbs();
-  $('zone').innerHTML = p.map((v, i) => `<div class="zone-cell"><span class="fs-2xl fw-bold">${pct(v)}</span><small class="fg-3 font-monospace">|${LABELS[i]}⟩</small></div>`).join('');
+  $('zone').innerHTML = p.map((v, i) => `<div class="zone-cell"><span class="fs-2xl fw-bold">${pct(v)}</span><span class="zone-label font-monospace">|${LABELS[i]}⟩</span></div>`).join('');
   document.querySelectorAll('.lane-fill').forEach((el, i) => el.style.height = (p[i] * 100) + '%');
 }
 
@@ -239,6 +275,51 @@ function showMeasurement(p) {
   const counts = Sim.sample(p, 100);
   renderMeasure(counts, p);
   $('measure').classList.remove('stale');
+  return counts;
+}
+
+/* =====================  History  =====================
+   every judged chord: the circuit that was used, the notes, the theoretical % and (if passed) the 100 shots */
+// saved in the browser (localStorage), so history and best score survive a reload
+const STORE_KEY = 'qt-save-v1', LOG_MAX = 100;
+function loadSave() {
+  try { const d = JSON.parse(localStorage.getItem(STORE_KEY)); if (d && Array.isArray(d.log)) return d; } catch (e) {}
+  return { best: 0, log: [] };
+}
+const save = loadSave();
+const playLog = save.log;
+function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ best: save.best, log: playLog })); } catch (e) {} }
+function showScore() {
+  if (score > save.best) { save.best = score; persist(); }
+  $('score').textContent = score; $('best').textContent = save.best;
+}
+function logRound(chord, p, counts, ok) {
+  playLog.unshift({ level: levelIdx, circ: clone(circuit.filter(Boolean)), notes: chord.map(n => [n.lane, n.req]), p: p.slice(), counts, ok, time: Date.now() });
+  if (playLog.length > LOG_MAX) playLog.length = LOG_MAX;
+  persist(); renderHistory();
+}
+function clearHistory() { playLog.length = 0; persist(); renderHistory(); }
+function renderHistory() {
+  if (!playLog.length) { $('history').innerHTML = `<p class="small fg-3 mb-0">${t('hist_empty')}</p>`; return; }
+  $('history').innerHTML = `<div class="d-flex flex-row align-items-center justify-content-between mb-2">
+      <span class="small fg-3">${t('hist_saved', { n: playLog.length })}</span>
+      <button type="button" class="btn btn-text theme-secondary btn-sm" onclick="clearHistory()">${t('hist_clear')}</button>
+    </div><div class="info-grid">` + playLog.map(h => `
+    <div class="card bg-body info-card hist-card ${h.ok ? 'hist-ok' : 'hist-bad'}">
+      <div class="card-body py-2">
+        <div class="info-head justify-content-between">
+          <span class="fw-semibold">${LEVELS[h.level] ? levelName(h.level) : ''}</span>
+          <span class="badge ${h.ok ? 'theme-success' : 'theme-danger'}">${h.ok ? '✓ ' + t('hist_ok') : '✗ ' + t('hist_fail')}</span>
+        </div>
+        ${h.time ? `<div class="small fg-3">${new Date(h.time).toLocaleString(LANG === 'lv' ? 'lv-LV' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>` : ''}
+        <div class="info-text fg-3 mb-2">${t('hist_notes')}: ${h.notes.map(([l, r]) => `<b>${LABELS[l]}</b> ${pct(r)}`).join(', ')}</div>
+        <div class="hist-circ mb-2">${h.circ.length ? miniCircuit(h.circ, false) : `<div class="mini-circ hist-empty">${t('hist_no_gates')}</div>`}</div>
+        <div class="info-ex d-flex flex-row align-items-end gap-3">
+          <div class="text-center"><div class="mb-lbl">${t('meas_theory')}</div>${miniBars(h.p)}</div>
+          ${h.counts ? `<div class="text-center"><div class="mb-lbl">${t('meas_shots')}</div>${miniBars(h.counts.map(v => v / 100))}</div>` : ''}
+        </div>
+      </div>
+    </div>`).join('') + '</div>';
 }
 
 function renderMeasure(counts, p) {
@@ -246,7 +327,7 @@ function renderMeasure(counts, p) {
   $('measure').classList.toggle('stale', !counts);
   $('measure').innerHTML = c.map((v, i) => `
     <div class="mcell">
-      ${p && p[i] > EPS ? `<div class="mtheory" style="bottom:${1.625 + p[i] * 3.125}rem" title="theory ${pct(p[i])}"></div>` : ''}
+      ${p && p[i] > EPS ? `<div class="mtheory" style="bottom:${1.625 + p[i] * 3.125}rem" title="${t('meas_theory')} ${pct(p[i])}"></div>` : ''}
       <div class="mbar" style="height:${v / 100 * 3.125}rem"></div>
       <div class="small font-monospace">${counts ? v + '%' : '–'}</div>
     </div>`).join('');
@@ -263,8 +344,8 @@ function circuitText() {
   for (const col of circuit) {
     if (!col) continue;
     if (col.type) {
-      const t = col.type === 'CNOT' ? '⊕' : 'H';
-      r0.push(col.target === 0 ? t : '●'); r1.push(col.target === 1 ? t : '●');
+      const sym = col.type === 'CNOT' ? '⊕' : 'H';
+      r0.push(col.target === 0 ? sym : '●'); r1.push(col.target === 1 ? sym : '●');
     } else { r0.push(col.q0 || '─'); r1.push(col.q1 || '─'); }
   }
   if (!r0.length) return 'an empty circuit';
@@ -280,6 +361,7 @@ function iconHTML(g) {
   switch (g) {
     case 'X': return '<div class="g-plus"></div>';
     case 'H': return '<div class="g-sq">H</div>';
+    case 'Z': return '<div class="g-sq g-z">Z</div>';
     case 'CNOT': return '<div class="g-ctrl-icon"><span class="g-dot c-CNOT"></span><span class="g-stem c-CNOT"></span><div class="g-plus sm"></div></div>';
     case 'CH': return '<div class="g-ctrl-icon"><span class="g-dot c-CH"></span><span class="g-stem c-CH"></span><div class="g-sq sm">H</div></div>';
   }
@@ -288,14 +370,15 @@ function iconHTML(g) {
 // info cards under the composer: each example is drawn as a mini circuit plus
 // the lane probabilities before → after the gate (states written q1 q0, like the lanes)
 const GATE_INFO = {
-  X: { name: 'X (NOT)', text: 'Flips the qubit: 0 ↔ 1.',
+  X: {
        ex: [ { pre: [], op: { q0: 'X', q1: null } }, { pre: [], op: { q0: null, q1: 'X' } } ] },
-  H: { name: 'H (Hadamard)', text: 'Superposition: 50% 0, 50% 1.',
+  H: {
        ex: [ { pre: [], op: { q0: 'H', q1: null } }, { pre: [], op: { q0: null, q1: 'H' } } ] },
-  CNOT: { name: 'CNOT', text: 'Flips the target only if the control is 1. After H: entangled.',
+  // Z alone changes no %, so the second example is H Z H: the halves interfere and only 01 is left
+  Z: { ex: [ { pre: [{ q0: 'H', q1: null }], op: { q0: 'Z', q1: null } }, { pre: [{ q0: 'H', q1: null }, { q0: 'Z', q1: null }], op: { q0: 'H', q1: null } } ] },
+  CNOT: {
           ex: [ { pre: [{ q0: 'X', q1: null }], op: { type: 'CNOT', target: 1 } }, { pre: [{ q0: 'H', q1: null }], op: { type: 'CNOT', target: 1 } } ] },
-  MEAS: { name: 'Measurement and classical bits c', always: true },
-  CH: { name: 'Controlled-H', text: 'H on the target only if the control is 1.',
+  CH: {
         ex: [ { pre: [{ q0: 'X', q1: null }], op: { type: 'CH', target: 1 } }, { pre: [{ q0: 'H', q1: null }], op: { type: 'CH', target: 1 } } ] },
 };
 
@@ -306,13 +389,13 @@ function miniGate(col, row) {
   }
   const g = col['q' + row];
   if (!g) return '';
-  return g === 'X' ? '<div class="g-plus xs"></div>' : '<div class="g-sq xs">H</div>';
+  return g === 'X' ? '<div class="g-plus xs"></div>' : `<div class="g-sq xs ${g === 'Z' ? 'g-z' : ''}">${g}</div>`;
 }
 
-function miniCircuit(cols) {
-  const last = cols.length - 1;
+function miniCircuit(cols, markLast = true) {
+  const last = markLast ? cols.length - 1 : -2;
   const row = r => `<div class="mini-wire"><span class="mini-label">q${r}</span>${cols.map((c, i) =>
-    `<div class="mini-cell ${i === last ? 'new' : 'old'}">${miniGate(c, r)}${c.type ? `<span class="mini-vline c-${c.type} ${r === 0 ? 'down' : 'up'}"></span>` : ''}</div>`).join('')}</div>`;
+    `<div class="mini-cell ${i === last || last === -2 ? 'new' : 'old'}">${miniGate(c, r)}${c.type ? `<span class="mini-vline c-${c.type} ${r === 0 ? 'down' : 'up'}"></span>` : ''}</div>`).join('')}</div>`;
   return `<div class="mini-circ">${row(0)}${row(1)}</div>`;
 }
 
@@ -332,17 +415,16 @@ function measurementCard() {
   const p = Sim.probs(Sim.run([{ q0: 'H', q1: null }]));
   const shots = Sim.sample(p, 100).map(v => v / 100);
   return `<div class="card bg-body info-card">
-      <div class="card-body py-2 d-flex flex-row align-items-center gap-3">
-        <div class="gate-info-icon"><div class="meas-icon">${METER_SVG}</div></div>
+      <div class="card-body py-2">
         <div>
-          <div class="fw-semibold">Measurement → classical bits c</div>
-          <div class="info-text fg-3 mb-1">At the end of the chain every qubit is measured. The superposition collapses to a plain 0 or 1, picked at random with the lane's probability, and written to a classical bit: <b>q0 → c[0]</b>, <b>q1 → c[1]</b>. Read c1 c0 together and you get the lane.</div>
-          <div class="info-text fg-3 mb-2">One measurement gives one answer, so the game measures <b>100 times</b> (shots). That's why a 50 / 50 circuit shows something like 56 / 44.</div>
+          <div class="info-head"><div class="title-icon"><div class="meas-icon">${METER_SVG}</div></div><span class="fw-semibold">${t('meas_title')}</span></div>
+          <div class="info-text fg-3 mb-1">${t('meas_p1')}</div>
+          <div class="info-text fg-3 mb-2">${t('meas_p2')}</div>
           <div class="info-ex d-flex flex-row align-items-end gap-2">
             ${miniCircuit([{ q0: 'H', q1: null }])}
-            <div class="text-center"><div class="mb-lbl">theory</div>${miniBars(p)}</div>
+            <div class="text-center"><div class="mb-lbl">${t('meas_theory')}</div>${miniBars(p)}</div>
             <span class="info-arrow">→</span>
-            <div class="text-center"><div class="mb-lbl">100 shots</div>${miniBars(shots)}</div>
+            <div class="text-center"><div class="mb-lbl">${t('meas_shots')}</div>${miniBars(shots)}</div>
           </div>
         </div>
       </div>
@@ -350,7 +432,7 @@ function measurementCard() {
 }
 
 function renderGateInfo() {
-  $('gateInfo').innerHTML = Object.keys(GATE_INFO).filter(g => g !== 'MEAS' && level().gates[g]).map(g => {
+  $('gateInfo').innerHTML = '<div class="info-grid">' + Object.keys(GATE_INFO).filter(g => level().gates[g]).map(g => {
     const i = GATE_INFO[g];
     const examples = i.ex.map(x => {
       const before = Sim.probs(Sim.run(x.pre)), after = Sim.probs(Sim.run([...x.pre, x.op]));
@@ -360,20 +442,19 @@ function renderGateInfo() {
       </div>`;
     }).join('');
     return `<div class="card bg-body info-card">
-        <div class="card-body py-2 d-flex flex-row align-items-center gap-3">
-          <div class="gate-info-icon">${iconHTML(g)}</div>
+        <div class="card-body py-2">
           <div>
-            <div class="fw-semibold">${i.name}</div>
-            <div class="info-text fg-3 mb-2">${i.text}</div>
+            <div class="info-head"><div class="title-icon">${iconHTML(g)}</div><span class="fw-semibold">${t('gi_' + g + '_name')}</span></div>
+            <div class="info-text fg-3 mb-2">${t('gi_' + g + '_text')}</div>
             <div class="d-flex flex-column gap-2">${examples}</div>
           </div>
         </div>
     </div>`;
-  }).join('') + measurementCard();
+  }).join('') + measurementCard() + '</div>';
 }
 
 function renderPalette() {
-  const all = [['X', 'NOT'], ['H', 'Hadamard'], ['CNOT', 'CNOT'], ['CH', 'Controlled-H']];
+  const all = ['X', 'H', 'Z', 'CNOT', 'CH'].map(g => [g, t('pal_' + g)]);
   $('palette').innerHTML = '';
   for (const [g, name] of all) {
     if (!level().gates[g]) continue;
@@ -393,7 +474,7 @@ function renderPalette() {
         <span class="count badge rounded-pill position-absolute top-0 start-100 translate-middle ${left > 0 ? 'theme-info' : 'theme-secondary'}">${inf ? '∞' : left}</span>
       </div>
       <small class="fg-3">${name}</small>`;
-    d.title = inf ? name : `${name}: ${left} left`;
+    d.title = inf ? name : t('gates_left', { name, n: left });
     // drag from the palette onto a slot; a plain click still selects (click-a-slot fallback)
     d.onpointerdown = e => { if (left > 0) startDrag(e, g, null); };
     $('palette').appendChild(d);
@@ -421,7 +502,7 @@ function clone(c) { return JSON.parse(JSON.stringify(c)); }
 function newColumn(g, row, targetRow = row) { return isControlled(g) ? { type: g, target: targetRow } : { q0: row === 0 ? g : null, q1: row === 1 ? g : null }; }
 
 function usedIn(c) {
-  const u = { X: 0, H: 0, CNOT: 0, CH: 0 };
+  const u = { X: 0, H: 0, Z: 0, CNOT: 0, CH: 0 };
   for (const col of c) {
     if (!col) continue;
     if (col.type) u[col.type]++; else { if (col.q0) u[col.q0]++; if (col.q1) u[col.q1]++; }
@@ -468,34 +549,34 @@ function dropTarget(e) {
 }
 
 // build the circuit that results from dropping gate g at target t; returns null + hint if not allowed
-function applyDrop(base, g, t) {
+function applyDrop(base, g, tg) {
   let c = clone(base);
   const n = c.filter(Boolean).length;
-  if (t.kind === 'fill' && (isControlled(g) || (c[t.col] && c[t.col].type))) t = { ...t, kind: 'insert' };
-  if (t.kind === 'insert' || t.kind === 'append') {
-    if (n >= SLOTS) { flashHint('The circuit is full. Remove a gate first.'); return null; }
-    c.splice(t.kind === 'append' ? n : t.col, 0, newColumn(g, t.row, t.targetRow ?? t.row));
+  if (tg.kind === 'fill' && (isControlled(g) || (c[tg.col] && c[tg.col].type))) tg = { ...tg, kind: 'insert' };
+  if (tg.kind === 'insert' || tg.kind === 'append') {
+    if (n >= SLOTS) { flashHint(t('circuit_full')); return null; }
+    c.splice(tg.kind === 'append' ? n : tg.col, 0, newColumn(g, tg.row, tg.targetRow ?? tg.row));
     c = c.slice(0, SLOTS);
-  } else if (t.kind === 'replace') {
-    const cur = c[t.col];
-    if (isControlled(g) || cur.type) c[t.col] = newColumn(g, t.row, t.targetRow ?? t.row);
-    else cur['q' + t.row] = g;
+  } else if (tg.kind === 'replace') {
+    const cur = c[tg.col];
+    if (isControlled(g) || cur.type) c[tg.col] = newColumn(g, tg.row, tg.targetRow ?? tg.row);
+    else cur['q' + tg.row] = g;
   } else { // fill
-    if (!c[t.col]) c[t.col] = { q0: null, q1: null };
-    c[t.col]['q' + t.row] = g;
+    if (!c[tg.col]) c[tg.col] = { q0: null, q1: null };
+    c[tg.col]['q' + tg.row] = g;
   }
   c = compact(c);
   const u = usedIn(c), budget = level().gates;
-  if (Object.keys(u).some(k => u[k] > (budget[k] || 0))) { flashHint(`No ${g} gates left in this level.`); return null; }
+  if (Object.keys(u).some(k => u[k] > (budget[k] || 0))) { flashHint(t('no_gates_left', { g })); return null; }
   return c;
 }
 
 // click on a slot: remove what is there, or put the selected gate there (keyboard / click fallback)
 function placeAt(col, row) {
   if (gateAt(col, row)) { removeAt(col, row); return changed(); }
-  if (!selected) return flashHint('Drag a gate from above onto the circuit.');
-  const t = col < chainLength() ? { kind: 'fill', col, row } : { kind: 'append', col, row };
-  const c = applyDrop(circuit, selected, t);
+  if (!selected) return flashHint(t('drag_first'));
+  const tg = col < chainLength() ? { kind: 'fill', col, row } : { kind: 'append', col, row };
+  const c = applyDrop(circuit, selected, tg);
   if (c) { circuit = c; if (remaining(selected) <= 0) selected = null; changed(); }
 }
 
@@ -524,18 +605,18 @@ function clearDropMarks() {
   document.querySelectorAll('.insert-marker').forEach(m => m.remove());
 }
 
-function showDropMark(t) {
+function showDropMark(tg) {
   clearDropMarks();
-  if (!t) return;
-  const slots = [...$('row' + t.row).children];
-  if (t.kind === 'insert') {
+  if (!tg) return;
+  const slots = [...$('row' + tg.row).children];
+  if (tg.kind === 'insert') {
     const m = document.createElement('div');
     m.className = 'insert-marker';
-    const slot = slots[t.col];
+    const slot = slots[tg.col];
     m.style.left = (slot.offsetLeft - 4) + 'px';
-    $('row' + t.row).appendChild(m);
-  } else if (slots[t.col]) {
-    slots[t.col].classList.add(t.kind === 'replace' ? 'drop-replace' : 'drop-target');
+    $('row' + tg.row).appendChild(m);
+  } else if (slots[tg.col]) {
+    slots[tg.col].classList.add(tg.kind === 'replace' ? 'drop-replace' : 'drop-target');
   }
 }
 
@@ -572,10 +653,10 @@ function onDragEnd(e) {
     else { selected = selected === gate ? null : gate; renderPalette(); }
     return;
   }
-  const t = dropTarget(e);
-  if (!t) { changed(); return; }              // dropped outside the circuit: a lifted gate is deleted
+  const tg = dropTarget(e);
+  if (!tg) { changed(); return; }              // dropped outside the circuit: a lifted gate is deleted
   // the part of a controlled gate you hold lands on the wire you drop it on
-  const c = applyDrop(circuit, gate, grabbedControl ? { ...t, targetRow: 1 - t.row } : t);
+  const c = applyDrop(circuit, gate, grabbedControl ? { ...tg, targetRow: 1 - tg.row } : tg);
   if (c) circuit = c;
   else if (saved) circuit = saved;            // not allowed: put the moved gate back
   changed();
@@ -600,7 +681,7 @@ function renderCircuit() {
         s.appendChild(v);
       } else if (col && col['q' + row]) {
         const g = col['q' + row];
-        s.innerHTML = g === 'X' ? '<div class="g-plus"></div>' : '<div class="g-sq">H</div>';
+        s.innerHTML = iconHTML(g);
       }
       s.dataset.col = c; s.dataset.row = row;
       const g = gateAt(c, row);
@@ -613,14 +694,15 @@ function renderCircuit() {
 }
 
 let hintTimer;
-function flashHint(t) {
-  const h = $('hint'); h.textContent = t; h.classList.replace('fg-3', 'fg-danger');
-  clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.textContent = level().hint; h.classList.replace('fg-danger', 'fg-3'); }, 1600);
+// short message over the circuit (there is no permanent tip area any more)
+function flashHint(msg) {
+  const h = $('hint'); h.textContent = msg; h.classList.add('show');
+  clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.remove('show'), 1800);
 }
 
 function renderLevels() {
   const sel = $('levelSelect');
-  sel.innerHTML = LEVELS.map((lv, i) => `<option value="${i}" ${i === levelIdx ? 'selected' : ''}>${lv.name}</option>`).join('');
+  sel.innerHTML = LEVELS.map((lv, i) => `<option value="${i}" ${i === levelIdx ? 'selected' : ''}>${levelName(i)}</option>`).join('');
   sel.onchange = () => { startLevel(+sel.value); sel.blur(); };
 }
 /* =====================  Overlay  ===================== */
@@ -634,7 +716,7 @@ function showOverlay(title, html, buttons) {
   }
   $('overlay').classList.add('show');
 }
-function hideOverlay() { $('overlay').classList.remove('show'); }
+function hideOverlay() { overlayRender = null; $('overlay').classList.remove('show'); }
 
 function flashScreen(title, sub) {
   $('flashText').innerHTML = `<div class="flash-title">${title}</div><div class="flash-sub">${sub}</div>`;
@@ -644,18 +726,19 @@ function flashScreen(title, sub) {
 
 /* =====================  Help after 3 fails  ===================== */
 const OPS = [
-  { g: 'X', c: { q0: 'X', q1: null }, d: 'X on q0' }, { g: 'X', c: { q0: null, q1: 'X' }, d: 'X on q1' },
-  { g: 'H', c: { q0: 'H', q1: null }, d: 'H on q0' }, { g: 'H', c: { q0: null, q1: 'H' }, d: 'H on q1' },
-  { g: 'CNOT', c: { type: 'CNOT', target: 1 }, d: 'CNOT with control q0 and target q1' },
-  { g: 'CNOT', c: { type: 'CNOT', target: 0 }, d: 'CNOT with control q1 and target q0' },
-  { g: 'CH', c: { type: 'CH', target: 1 }, d: 'controlled-H with control q0 and target q1' },
-  { g: 'CH', c: { type: 'CH', target: 0 }, d: 'controlled-H with control q1 and target q0' },
+  { g: 'Z', c: { q0: 'Z', q1: null }, k: 'op_Z_q0' }, { g: 'Z', c: { q0: null, q1: 'Z' }, k: 'op_Z_q1' },
+  { g: 'X', c: { q0: 'X', q1: null }, k: 'op_X_q0' }, { g: 'X', c: { q0: null, q1: 'X' }, k: 'op_X_q1' },
+  { g: 'H', c: { q0: 'H', q1: null }, k: 'op_H_q0' }, { g: 'H', c: { q0: null, q1: 'H' }, k: 'op_H_q1' },
+  { g: 'CNOT', c: { type: 'CNOT', target: 1 }, k: 'op_CNOT_t1' },
+  { g: 'CNOT', c: { type: 'CNOT', target: 0 }, k: 'op_CNOT_t0' },
+  { g: 'CH', c: { type: 'CH', target: 1 }, k: 'op_CH_t1' },
+  { g: 'CH', c: { type: 'CH', target: 0 }, k: 'op_CH_t0' },
 ];
 
 // shortest gate sequence (within the level's budget) that satisfies every note of the chord
 function solve(chord, budget) {
   let frontier = [{ seq: [], used: {} }];
-  for (let depth = 0; depth <= 4; depth++) {
+  for (let depth = 0; depth <= 5; depth++) {
     for (const { seq } of frontier) {
       const p = Sim.probs(Sim.run(seq.map(o => o.c)));
       if (chord.every(([l, r]) => p[l] + EPS >= r)) return seq;
@@ -670,28 +753,28 @@ function solve(chord, budget) {
   return null;
 }
 
-let helpStage = 0;
 function renderHelp() {
   const show = !level().infinite && (failCount[levelIdx] || 0) >= 3 && lastFailedChord;
   $('helpArea').classList.toggle('d-none', !show);
   $('helpCard').classList.add('d-none'); $('answerBtn').classList.add('d-none');
-  helpStage = 0;
+  helpShown = null;
 }
 
 function showHelp(full) {
   const seq = solve(lastFailedChord, level().gates);
-  const notesTxt = lastFailedChord.map(([l, r]) => `${LABELS[l]} at ${pct(r)}`).join(', ');
-  let html = `<div class="fg-3 mb-1">For the notes ${notesTxt}:</div>`;
-  if (!seq) html += 'No solution found within this level\'s gates.';
-  else if (seq.length === 0) html += 'You need <b>no gates at all</b>: clear the circuit, everything starts in 00.';
+  helpShown = full;
+  const notesTxt = lastFailedChord.map(([l, r]) => t('note_at', { lane: LABELS[l], p: pct(r) })).join(', ');
+  let html = `<div class="fg-3 mb-1">${t('for_notes', { notes: notesTxt })}</div>`;
+  if (!seq) html += t('no_solution');
+  else if (seq.length === 0) html += t('no_gates_needed');
   else if (full || levelIdx < 3) {
     // easy levels get the answer straight away
-    html += 'Place, from left to right:<ol class="mb-0">' + seq.map(o => `<li>${o.d}</li>`).join('') + '</ol>';
+    html += t('place_order') + '<ol class="mb-0">' + seq.map(o => `<li>${t(o.k)}</li>`).join('') + '</ol>';
     $('answerBtn').classList.add('d-none');
   } else {
     // harder levels: first say which gates go on which qubits, the order is up to the player
-    const parts = seq.map(o => o.d).sort();
-    html += `You need ${seq.length} gates: <b>${parts.join('</b>, <b>')}</b>. The order matters, try a few.`;
+    const parts = seq.map(o => t(o.k)).sort();
+    html += t('need_gates', { n: seq.length, list: `<b>${parts.join('</b>, <b>')}</b>` });
     $('answerBtn').classList.remove('d-none');
   }
   $('helpText').innerHTML = html;
@@ -723,18 +806,25 @@ document.addEventListener('keydown', e => {
   if (tourOpen() || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); if (notes.some(n => !n.done)) fastDrop = true; }
   if (e.code === 'Enter') { e.preventDefault(); requestStart(); }
-  const map = { KeyX: 'X', KeyH: 'H', KeyC: 'CNOT', KeyV: 'CH' };
+  const map = { KeyX: 'X', KeyH: 'H', KeyZ: 'Z', KeyC: 'CNOT', KeyV: 'CH' };
   if (map[e.code] && level().gates[map[e.code]] && remaining(map[e.code]) > 0) { selected = map[e.code]; renderPalette(); }
 });
 $('clearBtn').onclick = () => { circuit = Array(SLOTS).fill(null); changed(); };
 function requestStart() { if (running && !notes.some(n => !n.done)) { startRequested = true; audio(); } }
 $('startBtn').onclick = requestStart;
 $('autoStart').onchange = e => { autoStart = e.target.checked; $('startBtn').classList.toggle('d-none', autoStart); if (autoStart) $('countdown').textContent = ''; };
-$('infoBtn').onclick = () => {
-  const open = $('gateInfo').classList.toggle('d-none') === false;
-  $('infoBtn').setAttribute('aria-pressed', open);
-  $('infoBtn').classList.toggle('btn-solid', open); $('infoBtn').classList.toggle('btn-outline', !open);
-};
+// Gate info and History share the area under the composer: one open at a time
+function togglePanel(btnId, panelId) {
+  const open = $(panelId).classList.contains('d-none');
+  for (const [b, p] of [['infoBtn', 'gateInfo'], ['histBtn', 'history']]) {
+    const on = open && p === panelId;
+    $(p).classList.toggle('d-none', !on);
+    $(b).setAttribute('aria-pressed', on);
+    $(b).classList.toggle('btn-solid', on); $(b).classList.toggle('btn-outline', !on);
+  }
+}
+$('infoBtn').onclick = () => togglePanel('infoBtn', 'gateInfo');
+$('histBtn').onclick = () => togglePanel('histBtn', 'history');
 $('helpBtn').onclick = () => showHelp(false);
 $('answerBtn').onclick = () => showHelp(true);
 $('dropBtn').onclick = () => { if (notes.some(n => !n.done)) fastDrop = true; };
@@ -756,30 +846,13 @@ function fitSlots() {
 fitSlots();
 window.addEventListener('resize', () => { fitSlots(); renderCircuit(); notes.forEach(n => { n.h = n.el.offsetHeight; }); });
 
+document.querySelectorAll('#langToggle [data-lang]').forEach(b => { b.onclick = () => { setLang(b.dataset.lang); b.blur(); }; });
+applyLang();
+renderHistory();
 startLevel(0);
 /* =====================  Walkthrough  ===================== */
-const TOUR = [
-  { title: 'Welcome to Quantum Piano Tiles',
-    text: 'Notes fall down, and you catch them with a real quantum circuit. This short tour shows what is where. Use the buttons or the ← → keys.' },
-  { sel: '#board', title: 'The game',
-    text: 'Notes fall down four lanes. Each lane is one state of two qubits, written q1 q0: 00, 01, 10, 11. The % on a note is how likely its lane has to be.' },
-  { sel: '#zone', title: 'Theoretical %',
-    text: 'The exact probability of each lane for the circuit you built. When a note touches this band it passes if the lane\'s % is at least the note\'s %. If not, the screen flashes and the level restarts.' },
-  { sel: '#measure', title: 'Measurement window',
-    text: 'After every accepted note your circuit is measured 100 times, like on real quantum hardware. The bars are the real results, the white line is the theory, so 50% can come out as 56 / 44.' },
-  { sel: '#palette', title: 'Gates',
-    text: 'The gates you can use in this level. The bubble shows how many of each are left.' },
-  { sel: '#circuit', title: 'Composer',
-    text: 'Drag gates onto q[0] and q[1]. Drop between two gates to squeeze in, on a gate to replace it, drag a gate off to remove it. The grey blocks at the end measure the qubits into the classical bits c.' },
-  { sel: '#controls', title: 'Controls',
-    text: 'Start round releases the next notes (Enter). Drop now makes falling notes come down fast (Space). Switch on auto-start for a continuous game.' },
-  { sel: '#infoBtn', title: 'Gate info',
-    text: 'Open this any time for picture explanations of every gate and of measurement.' },
-  { sel: '#hintCard', title: 'Level tip',
-    text: 'A tip for the current level. Fail a level three times and a hint button with the answer appears.' },
-  { sel: '#navRight', title: 'Score and levels',
-    text: 'Your score, and the level picker with infinite mode. "How to play" replays this tour.' },
-];
+// the texts for each step are in lang.js (I18N[lang].tour), in the same order
+const TOUR = [null, '#board', '#zone', '#measure', '#palette', '#circuit', '#controls', '#infoBtn', '#histBtn', '#navRight'];
 let tourIdx = -1;
 
 function startTour() { tourIdx = 0; $('tour').classList.remove('d-none'); showTourStep(); }
@@ -787,21 +860,22 @@ function endTour() { tourIdx = -1; $('tour').classList.add('d-none'); audio(); }
 function tourOpen() { return tourIdx >= 0; }
 
 function showTourStep() {
-  const st = TOUR[tourIdx];
+  const [title, text] = t('tour')[tourIdx];
+  $('tourHero').classList.toggle('d-none', tourIdx !== 0);
   $('tourStep').textContent = `${tourIdx + 1} / ${TOUR.length}`;
-  $('tourTitle').textContent = st.title;
-  $('tourText').textContent = st.text;
+  $('tourTitle').textContent = title;
+  $('tourText').innerHTML = text;   // tour texts are ours (lang.js) and may contain <b>
   $('tourBack').disabled = tourIdx === 0;
-  $('tourNext').textContent = tourIdx === TOUR.length - 1 ? "Let's play" : 'Next';
+  $('tourNext').textContent = t(tourIdx === TOUR.length - 1 ? 'tour_play' : 'tour_next');
   positionTour();
 }
 
 function positionTour() {
   if (!tourOpen()) return;
-  const st = TOUR[tourIdx], spot = $('tourSpot'), card = $('tourCard');
+  const sel = TOUR[tourIdx], spot = $('tourSpot'), card = $('tourCard');
   const W = innerWidth, Hh = innerHeight, pad = 6, gap = 14;
   const cw = card.offsetWidth, ch = card.offsetHeight;
-  const el = st.sel && document.querySelector(st.sel);
+  const el = sel && document.querySelector(sel);
   if (!el) { // centred welcome card, no highlight
     Object.assign(spot.style, { left: W / 2 + 'px', top: Hh / 2 + 'px', width: '0px', height: '0px' });
     Object.assign(card.style, { left: (W - cw) / 2 + 'px', top: (Hh - ch) / 2 + 'px' });
