@@ -219,3 +219,25 @@ body { overflow: hidden; }
 .meas-icon { width: 2.5rem; height: 2.5rem; background: #a8a8a8; color: #161616; display: flex; align-items: center; justify-content: center; }
 .meas-icon.xs { width: 1.25rem; height: 1.25rem; }
 .meas-icon.xs .meter-svg { width: 1rem; height: 1rem; }
+
+/* =====================  Light theme  =====================
+   html[data-bs-theme="light"] (toggle in the navbar, saved in localStorage). Bootstrap recolours its own parts;
+   these are the game's hard-coded dark colours, swapped for light ones. Gate colours stay the IBM ones. */
+[data-bs-theme="light"] body { background: #f3f5f9; }
+[data-bs-theme="light"] .board { background: #ffffff; }
+[data-bs-theme="light"] .lane-fill { background: linear-gradient(to top, rgba(17, 146, 232, .16), rgba(17, 146, 232, 0)); }
+[data-bs-theme="light"] .zone { background: rgba(17, 146, 232, .06); box-shadow: 0 -6px 1.125rem rgba(17, 146, 232, .25); border-top-color: #1192e8; }
+[data-bs-theme="light"] .zone-label { color: #161616; background: rgba(0, 0, 0, .04); border-color: rgba(0, 0, 0, .2); }
+[data-bs-theme="light"] .note { box-shadow: 0 0.25rem 0.75rem rgba(20, 30, 60, .18); }
+[data-bs-theme="light"] .note-full { background: #262c3a; color: #f4f6fb; }
+[data-bs-theme="light"] .measure { background: rgba(0, 0, 0, .025); }
+[data-bs-theme="light"] .mbar, [data-bs-theme="light"] .mb-bar:not(.zero) { background: #1192e8; }
+[data-bs-theme="light"] .mtheory { background: #161616; }
+[data-bs-theme="light"] .mb-pct { color: #0072c3; }
+[data-bs-theme="light"] .mb-bar.zero { background: #d3d8e2; }
+[data-bs-theme="light"] .mini-wire::before { background: #a2a9b6; }
+[data-bs-theme="light"] .tour-word { color: #161616; }
+[data-bs-theme="light"] .pal.sel { background: rgba(17, 146, 232, .1); }
+[data-bs-theme="light"] .overlay { background: rgba(240, 243, 248, .8); }
+[data-bs-theme="light"] .tour-spot { box-shadow: 0 0 0 200vmax rgba(20, 26, 40, .55); }
+.theme-btn { min-width: 2.4rem; font-size: 1.05rem; line-height: 1; }

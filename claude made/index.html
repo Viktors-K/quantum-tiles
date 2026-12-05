@@ -4,10 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quantum Tiles</title>
+  <!-- pick the saved theme before anything paints, so the page never flashes the wrong colours -->
+  <script>try { document.documentElement.setAttribute("data-bs-theme", localStorage.getItem("qt-theme") || "dark"); } catch (e) {}</script>
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <!-- Bootstrap 6 (alpha.2), kept locally so the game works offline -->
   <link rel="stylesheet" href="vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 
@@ -20,6 +22,7 @@
       <span class="fg-3 small" data-i18n="best">Best</span>
       <span id="best" class="badge theme-secondary fs-lg" title="Saved in this browser">0</span>
       <select id="levelSelect" class="form-control form-control-sm w-auto"></select>
+      <button id="themeBtn" type="button" class="btn btn-outline theme-secondary btn-sm theme-btn"></button>
       <div id="langToggle" class="btn-group btn-group-sm" role="group" aria-label="Language / Valoda">
         <button type="button" class="btn btn-outline theme-secondary" data-lang="en">EN</button>
         <button type="button" class="btn btn-outline theme-secondary" data-lang="lv">LV</button>
@@ -143,7 +146,7 @@
     <div id="flashText" class="flash-text text-center fw-bold"></div>
   </div>
 
-  <script src="lang.js?v=22"></script>
-  <script src="game.js?v=22"></script>
+  <script src="lang.js?v=23"></script>
+  <script src="game.js?v=23"></script>
 </body>
 </html>

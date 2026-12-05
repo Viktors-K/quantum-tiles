@@ -3,6 +3,7 @@
 window.I18N = {
   en: {
     lang_switch: 'LV', lang_title: 'Pārslēgt uz latviešu valodu',
+    theme_to_light: 'Switch to light theme', theme_to_dark: 'Switch to dark theme',
     how_to_play: 'How to play', score: 'Score', best: 'Best',
     composer: 'Composer', composer_help: 'Drag gates onto the circuit, drag them off to remove', gate_info: 'ⓘ Gate info', history_btn: '⟲ History',
     hist_empty: 'No rounds yet. Every note you play shows up here with the circuit you used and the % it gave.',
@@ -57,12 +58,13 @@ window.I18N = {
       ['Controls', 'Start round releases the next notes (Enter). Drop now makes falling notes come down fast (Space). Switch on auto-start for a continuous game. Fail a level three times and a hint button appears.'],
       ['Gate info', 'Open this any time for picture explanations of every gate and of measurement.'],
       ['History', 'Every round you play is saved here: the circuit you used, the notes, the theoretical % and the 100 measurements, marked passed or failed. It stays saved in this browser, together with your best score.'],
-      ['Score, levels and language', 'Your score, the level picker with infinite mode, and the EN / LV language switch. "How to play" replays this tour.'],
+      ['Score, levels and language', 'Your score and best score, the level picker with infinite mode, the light / dark theme button and the EN / LV language switch. "How to play" replays this tour.'],
     ],
   },
 
   lv: {
     lang_switch: 'EN', lang_title: 'Switch to English',
+    theme_to_light: 'Pārslēgt uz gaišo tēmu', theme_to_dark: 'Pārslēgt uz tumšo tēmu',
     how_to_play: 'Kā spēlēt', score: 'Punkti', best: 'Rekords',
     composer: 'Komponētājs', composer_help: 'Velc vārtus uz ķēdes, novelc tos nost, lai noņemtu', gate_info: 'ⓘ Vārtu info', history_btn: '⟲ Vēsture',
     hist_empty: 'Vēl nav neviena raunda. Katra nospēlētā nots parādīsies šeit ar ķēdi, ko izmantoji, un %, ko tā deva.',
@@ -117,7 +119,7 @@ window.I18N = {
       ['Vadība', 'Sākt raundu palaiž nākamās notis (Enter). Nomest tūlīt liek notīm krist ātri (Space). Ieslēdz automātisko sākšanu nepārtrauktai spēlei. Ja līmeni neizdodas izspēlēt 3 reizes, parādās padoma poga.'],
       ['Vārtu info', 'Atver jebkurā brīdī, lai redzētu attēlotus skaidrojumus par katriem vārtiem un mērījumu.'],
       ['Vēsture', 'Šeit tiek saglabāts katrs nospēlētais raunds: ķēde, ko izmantoji, notis, teorētiskie % un 100 mērījumi, atzīmēti kā izdevušies vai ne. Tas paliek saglabāts šajā pārlūkā kopā ar tavu rekordu.'],
-      ['Punkti, līmeņi un valoda', 'Tavi punkti, līmeņu izvēle ar bezgalīgo režīmu un EN / LV valodas slēdzis. "Kā spēlēt" atkārto šo ceļvedi.'],
+      ['Punkti, līmeņi un valoda', 'Tavi punkti un rekords, līmeņu izvēle ar bezgalīgo režīmu, gaišās / tumšās tēmas poga un EN / LV valodas slēdzis. "Kā spēlēt" atkārto šo ceļvedi.'],
     ],
   },
 };

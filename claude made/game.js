@@ -106,10 +106,27 @@ function t(key, vars = {}) {
   return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m) : s;
 }
 let overlayRender = null, helpShown = null;
+
+// light / dark theme: Bootstrap's data-bs-theme on <html>, saved in localStorage (index.html applies it on load)
+function theme() { return document.documentElement.getAttribute('data-bs-theme') === 'light' ? 'light' : 'dark'; }
+function showThemeBtn() {
+  const light = theme() === 'light';
+  $('themeBtn').textContent = light ? '☾' : '☀';
+  $('themeBtn').title = t(light ? 'theme_to_dark' : 'theme_to_light');
+  $('themeBtn').setAttribute('aria-label', $('themeBtn').title);
+}
+function toggleTheme() {
+  const next = theme() === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-bs-theme', next);
+  try { localStorage.setItem('qt-theme', next); } catch (e) {}
+  showThemeBtn();
+}
 function applyLang() {
   document.documentElement.lang = LANG;
+  showThemeBtn();
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
-  document.querySelectorAll('#langToggle [data-lang]').forEach(b => {
+  $('themeBtn').onclick = () => { toggleTheme(); $('themeBtn').blur(); };
+document.querySelectorAll('#langToggle [data-lang]').forEach(b => {
     const on = b.dataset.lang === LANG;
     b.classList.toggle('btn-solid', on); b.classList.toggle('btn-outline', !on);
     b.classList.toggle('theme-info', on); b.classList.toggle('theme-secondary', !on);
@@ -846,6 +863,7 @@ function fitSlots() {
 fitSlots();
 window.addEventListener('resize', () => { fitSlots(); renderCircuit(); notes.forEach(n => { n.h = n.el.offsetHeight; }); });
 
+$('themeBtn').onclick = () => { toggleTheme(); $('themeBtn').blur(); };
 document.querySelectorAll('#langToggle [data-lang]').forEach(b => { b.onclick = () => { setLang(b.dataset.lang); b.blur(); }; });
 applyLang();
 renderHistory();
