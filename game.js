@@ -260,6 +260,7 @@ function step(dt) {
     $('countdown').classList.remove('timer');
     if (autoStart) $('countdown').textContent = nextSpawnIn > 0 ? t('next_note', { s: nextSpawnIn.toFixed(1) }) : '';
     if (nextSpawnIn <= 0) {
+      renderMeasure(null);   // the last round's shots and theory marks are cleared when the next round starts
       spawnChord(lv.infinite ? randomChord() : waveQueue.shift());
       if (lv.infinite) infOverlap = Math.random() < INF_STAGES[infStage()].overlap;
       nextSpawnIn = gap;
@@ -402,8 +403,8 @@ function renderMeasure(counts, p) {
   $('measure').classList.toggle('stale', !counts);
   $('measure').innerHTML = c.map((v, i) => `
     <div class="mcell">
-      ${p && p[i] > EPS ? `<div class="mtheory" style="bottom:${1.625 + p[i] * 3.125}rem" title="${t('meas_theory')} ${pct(p[i])}"></div>` : ''}
-      <div class="mbar" style="height:${v / 100 * 3.125}rem"></div>
+      ${p && p[i] > EPS ? `<div class="mtheory" style="bottom:calc(1.625rem + var(--mbar-max) * ${p[i]})" title="${t('meas_theory')} ${pct(p[i])}"></div>` : ''}
+      <div class="mbar" style="height:calc(var(--mbar-max) * ${v / 100})"></div>
       <div class="small font-monospace">${counts ? v + '%' : '–'}</div>
     </div>`).join('');
 }

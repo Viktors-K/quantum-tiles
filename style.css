@@ -12,6 +12,7 @@ body { overflow: hidden; }
   --nav-h: 57px;
   --measure-h: 6rem;
   --zone-h: 7.5rem;
+  --mbar-max: 3.125rem;   /* tallest measurement bar (100 shots); must fit inside --measure-h with the % label */
   --gate-x: #4c8dff;
   --gate-h: #ff5c6c;
   --gate-cnot: #a78bfa;
@@ -264,6 +265,7 @@ body { overflow: hidden; }
     --lane-w: calc((100vw - 1.5rem) / 4);
     --zone-h: 4.75rem;
     --measure-h: 3.9rem;
+    --mbar-max: 2rem;
   }
   .navbar { gap: .4rem; padding: .35rem .75rem !important; }
   /* one row: logo, score, best, ☰ ; the ☰ bar (how to play, level, theme, language) opens below it */
@@ -276,7 +278,7 @@ body { overflow: hidden; }
   .nav-settings #levelSelect { flex: 1 1 0; width: auto !important; min-width: 0; }
   .navbar-brand { padding: 0; }
   main > .row { flex-direction: column; }
-  .game-col { width: 100%; padding: .75rem .75rem 0 !important; }
+  .game-col { width: 100%; padding: .75rem .75rem 0 !important; display: flex; justify-content: center; }
   .composer { width: 100%; height: auto; overflow: visible; padding: .75rem !important; }
   .info-scroll { overflow: visible; }
   .composer-help { display: none; }
@@ -300,7 +302,7 @@ body { overflow: hidden; }
 
 /* Phones held sideways: keep the side-by-side layout, but give the lanes enough width for their labels */
 @media (max-height: 500px) and (orientation: landscape) {
-  :root { --board-h: calc(100svh - var(--nav-h) - 1.5rem); --lane-w: calc(min(40vw, 24rem) / 4); --zone-h: 5.5rem; --measure-h: 4.5rem; }
+  :root { --board-h: calc(100svh - var(--nav-h) - 1.5rem); --lane-w: calc(min(40vw, 24rem) / 4); --zone-h: 5.5rem; --measure-h: 4.5rem; --mbar-max: 2.6rem; }
   body { overflow-y: auto; }
   .composer { height: auto; min-height: calc(100svh - var(--nav-h)); overflow: visible; }
   .composer-help { display: none; }
