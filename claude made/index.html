@@ -4,64 +4,134 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quantum Piano Tiles</title>
+  <!-- Bootstrap 6 (alpha.2), kept locally so the game works offline -->
   <link rel="stylesheet" href="vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
-<body class="bg-dark-subtle">
+<body>
 
   <nav class="navbar bg-body border-bottom px-3">
-    <span class="navbar-brand mb-0 h1">Quantum <span class="text-info">Piano Tiles</span></span>
+    <span class="navbar-brand mb-0 h1">Quantum <span class="fg-info">Piano Tiles</span></span>
     <div class="d-flex align-items-center gap-3">
-      <span class="text-secondary small">Score</span>
-      <span id="score" class="badge text-bg-info fs-5">0</span>
-      <select id="levelSelect" class="form-select form-select-sm w-auto"></select>
+      <button type="button" class="btn btn-outline theme-secondary btn-sm" data-bs-toggle="drawer" data-bs-target="#introDrawer">How to play</button>
+      <span class="fg-3 small">Score</span>
+      <span id="score" class="badge theme-info fs-lg">0</span>
+      <select id="levelSelect" class="form-control form-control-sm w-auto"></select>
     </div>
   </nav>
 
-  <main class="container py-3 game-col">
-    <p id="hint" class="small text-secondary text-center mb-2"></p>
+  <main class="container-fluid">
+    <div class="row gx-4">
 
-    <!-- Lanes with falling notes; the tall band at the bottom is the accept zone -->
-    <div id="board" class="board position-relative overflow-hidden border rounded-top">
-      <div class="lane"><div class="lane-fill"></div></div>
-      <div class="lane"><div class="lane-fill"></div></div>
-      <div class="lane"><div class="lane-fill"></div></div>
-      <div class="lane"><div class="lane-fill"></div></div>
-      <div id="zone" class="zone position-absolute bottom-0 start-0 end-0 d-flex"></div>
-      <div id="countdown" class="countdown position-absolute start-50 translate-middle-x small text-secondary"></div>
+      <!-- Left: game area -->
+      <section class="col-auto py-3 ps-3 pe-0">
+        <!-- Lanes with falling notes; the tall band near the bottom is the accept zone -->
+        <div id="board" class="board position-relative overflow-hidden border rounded">
+          <div class="lane"><div class="lane-fill"></div></div>
+          <div class="lane"><div class="lane-fill"></div></div>
+          <div class="lane"><div class="lane-fill"></div></div>
+          <div class="lane"><div class="lane-fill"></div></div>
+          <div id="zone" class="zone position-absolute bottom-0 start-0 end-0 d-flex"></div>
+          <div id="countdown" class="countdown position-absolute start-50 translate-middle-x small fg-3"></div>
+          <!-- Measurement result of the last accepted note, one box per lane -->
+          <div id="measure" class="measure position-absolute bottom-0 start-0 end-0 d-flex"></div>
+        </div>
+      </section>
+
+      <!-- Right: composer -->
+      <section class="col composer py-3 pe-3 d-flex flex-column">
+        <div class="card bg-body mb-3">
+          <div class="card-body py-2">
+            <p id="hint" class="small fg-3 mb-0"></p>
+          </div>
+        </div>
+
+        <div class="card bg-body">
+          <div class="card-header d-flex flex-row justify-content-between align-items-center">
+            <span class="fw-semibold">Composer</span>
+            <div class="d-flex align-items-center gap-3">
+              <span class="small fg-3">Drag gates onto the circuit, drag them off to remove</span>
+              <button id="infoBtn" type="button" class="btn btn-outline theme-info btn-sm" aria-pressed="false" aria-controls="gateInfo" title="What does each gate do?">ⓘ Gate info</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <!-- Available gates, above the circuit -->
+            <div id="palette" class="d-flex flex-wrap align-items-end gap-3 mb-3"></div>
+
+            <!-- The circuit (chain) -->
+            <div id="circuit" class="border rounded p-2 position-relative">
+              <div class="wire d-flex align-items-center"><span class="wire-label small fg-3 me-2">q[0]</span><div class="slots d-flex gap-2 position-relative" id="row0"></div><div class="meas-spacer"></div></div>
+              <div class="wire d-flex align-items-center"><span class="wire-label small fg-3 me-2">q[1]</span><div class="slots d-flex gap-2 position-relative" id="row1"></div><div class="meas-spacer"></div></div>
+              <div class="cwire d-flex align-items-center"><span class="wire-label small fg-3 me-2">c</span><div class="cline flex-fill"></div></div>
+              <!-- Measurements at the end of each chain (like IBM Composer): q0 -> bit 0, q1 -> bit 1 -->
+              <div class="meas-overlay" aria-hidden="true">
+                <div class="meas-col meas-q0"><div class="meas-box" title="Measure q0"><svg viewBox="0 0 32 32" width="30" height="30" class="meter-svg"><path d="M5 23 A11 11 0 0 1 27 23" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="16" y1="23" x2="23" y2="11" stroke="currentColor" stroke-width="2.2"/><text x="24" y="9" font-size="8" font-style="italic" fill="currentColor">z</text></svg></div><div class="meas-arrow"></div><span class="meas-bit">0</span></div>
+                <div class="meas-col meas-q1"><div class="meas-box" title="Measure q1"><svg viewBox="0 0 32 32" width="30" height="30" class="meter-svg"><path d="M5 23 A11 11 0 0 1 27 23" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="16" y1="23" x2="23" y2="11" stroke="currentColor" stroke-width="2.2"/><text x="24" y="9" font-size="8" font-style="italic" fill="currentColor">z</text></svg></div><div class="meas-arrow"></div><span class="meas-bit">1</span></div>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+              <button id="startBtn" type="button" class="btn btn-solid theme-success btn-sm">Start round <kbd>Enter</kbd></button>
+              <button id="dropBtn" type="button" class="btn btn-outline theme-info btn-sm">Drop now <kbd>Space</kbd></button>
+              <button id="clearBtn" type="button" class="btn btn-outline theme-secondary btn-sm">Clear circuit</button>
+              <div class="form-field d-flex flex-row align-items-center gap-2 ms-auto">
+                <div class="switch"><input type="checkbox" id="autoStart" role="switch"></div>
+                <label for="autoStart" class="small">Auto-start rounds</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="small fg-3 mt-2 mb-0">Lanes are basis states written q1 q0, like in IBM Quantum Composer.</p>
+
+        <!-- Help: appears after failing the same level 3 times -->
+        <div id="helpArea" class="mt-3 d-none">
+          <button id="helpBtn" type="button" class="btn btn-outline theme-warning">Stuck? Show a hint</button>
+          <div id="helpCard" class="card bg-body mt-2 d-none">
+            <div class="card-body">
+              <div id="helpText" class="small"></div>
+              <button id="answerBtn" type="button" class="btn btn-outline theme-warning btn-sm mt-2 d-none">Show the full answer</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- What each gate does (only the gates in this level); hidden until the Gate info button is pressed -->
+        <div id="gateInfo" class="info-scroll row row-cols-1 md:row-cols-2 g-3 mt-2 mx-0 d-none"></div>
+      </section>
     </div>
-
-    <!-- Measurement result of the last accepted note, one box per lane -->
-    <div id="measure" class="measure d-flex border border-top-0 rounded-bottom bg-body"></div>
-    <div id="measureCaption" class="small text-secondary text-center mt-1">Measurement: 100 shots of your circuit after each accepted note</div>
-
-    <!-- Available gates, above the circuit -->
-    <div id="palette" class="d-flex justify-content-center align-items-end gap-3 mt-3 mb-2"></div>
-
-    <!-- The circuit (chain) -->
-    <div id="circuit" class="card bg-body p-2">
-      <div class="wire d-flex align-items-center"><span class="wire-label badge border text-body me-2">q0</span><div class="slots d-flex gap-2 position-relative" id="row0"></div></div>
-      <div class="wire d-flex align-items-center"><span class="wire-label badge border text-body me-2">q1</span><div class="slots d-flex gap-2 position-relative" id="row1"></div></div>
-    </div>
-
-    <div class="d-flex justify-content-center gap-2 mt-2">
-      <button id="clearBtn" class="btn btn-outline-secondary btn-sm">Clear circuit</button>
-      <button id="dropBtn" class="btn btn-outline-info btn-sm">Drop now <kbd>Space</kbd></button>
-    </div>
-    <p class="small text-secondary text-center mt-2 mb-0">
-      Lanes are basis states written q1 q0. Drag gates onto the circuit, drag them off to remove.
-    </p>
   </main>
 
-  <!-- Start / round lost / level complete -->
+  <!-- Intro: Bootstrap 6 drawer -->
+  <dialog class="drawer drawer-start" id="introDrawer" aria-labelledby="introTitle">
+    <div class="drawer-header">
+      <h2 class="drawer-title h5 mb-0" id="introTitle">Quantum Piano Tiles</h2>
+      <button type="button" class="btn-close" data-bs-toggle="drawer" data-bs-target="#introDrawer" aria-label="Close"></button>
+    </div>
+    <div class="drawer-body">
+      <p>The 4 lanes are the 4 states of two qubits, written q1 q0: <b>00, 01, 10, 11</b>.</p>
+      <p>Notes fall down the lanes. Each note shows a probability. Build a quantum circuit in the composer so that each lane's probability is <b>at least</b> as high as the note falling into it.</p>
+      <p>When a note reaches the accept zone it is checked against your circuit. After each accepted note, the bottom row shows a real-style measurement of your circuit: 100 shots.</p>
+      <p class="mb-0">Drag gates from above the circuit onto the q[0] and q[1] wires. Press <kbd>Start round</kbd> when your circuit is ready, or switch on auto-start.</p>
+    </div>
+    <div class="drawer-footer">
+      <button type="button" class="btn btn-solid theme-info" id="introStart">Let's play</button>
+    </div>
+  </dialog>
+
+  <!-- Level complete -->
   <div id="overlay" class="overlay position-fixed top-0 start-0 w-100 h-100 d-none align-items-center justify-content-center">
     <div class="card shadow-lg text-center p-4 overlay-box">
       <h2 id="ovTitle" class="h4"></h2>
-      <p id="ovText" class="text-body-secondary"></p>
+      <p id="ovText" class="fg-3"></p>
       <div id="ovBtns" class="d-flex gap-2 justify-content-center"></div>
     </div>
   </div>
 
-  <script src="game.js"></script>
+  <!-- Full-screen flash when a round is lost -->
+  <div id="flash" class="flash position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center">
+    <div id="flashText" class="flash-text text-center fw-bold"></div>
+  </div>
+
+  <script src="vendor/bootstrap.bundle.js"></script>
+  <script src="game.js?v=8"></script>
 </body>
 </html>
